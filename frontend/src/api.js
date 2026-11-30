@@ -2626,4 +2626,76 @@ ficá tus permisos.");
       .select("*")
       .single();
   },
+
+  // ---------------------------------------------------------------------------
+  // Suscripciones - Recurrente Checkout (Revenue V1)
+  // ---------------------------------------------------------------------------
+
+  async createSubscriptionCheckout(payload) {
+    const client = requireSupabase();
+
+    const { RECURRENCE_SECRET_KEY, RECURRENCE_ENV } = import.meta.env;
+    if (!RECURRENCE_SECRET_KEY || !RECURRENCE_ENV) {
+      throw new Error("Recurrente no está configurado en el servidor.");
+    }
+
+    const response = await fetch("https://api.recurrente.com/v1/checkout", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${RECURRENCE_SECRET_KEY}`,
+      },
+      body: JSON.stringify({
+        amount: payload.amountCents,
+        currency: payload.currency || "GTQ",
+        description: payload.description || `Suscripción ${payload.planTier} - ${payload.groupName}`,
+        reference: payload.paymentReference || `sub-${groupId}-${Date.now()}`,
+        success_url: `${window.location.origin}/grupos/${payload.groupId}?subscription=success`,
+        cancel_url: `${window.location.origin}/grupos/${payload.groupId}?subscription=cancelled`,
+        metadata: {
+          group_id: payload.groupId,
+          plan_tier: payload.planTier,
+          environment: RECURRENCE_ENV,
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || "Error al crear checkout de suscripción.");
+    }
+
+    return response.data;
+  },
+
+  async verifySubscriptionPayment(payload) {
+    const client = requireSupabase();
+
+    const { RECURRENCE_WEBHOOK_SECRET } = import.meta.env;
+    if (!RECURRENCE_WEBHOOK_SECRET) {
+      throw new Error("Webhook de Recurrente no está configurado.");
+    }
+
+    const response = await fetch("https://api.recurrente.com/v1/webhooks/verify", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${RECURRENCE_WEBHOOK_SECRET}`,
+      },
+      body: JSON.stringify({
+        payment_id: payload.paymentId,
+        group_id: payload.groupId,
+        amount_cents: payload.amountCents,
+        currency: payload.currency || "GTQ",
+        status: payload.status || "paid",
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error("Error al verificar el pago con Recurrente.");
+    }
+
+    const result = await response.json();
+    return result;
+  },
 };
