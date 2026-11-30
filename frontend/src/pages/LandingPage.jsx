@@ -43,6 +43,11 @@ function PlanPrice({ plan, months }) {
 export default function LandingPage({ onLogin, onNavigate }) {
   const [activeFaq, setActiveFaq] = useState(null);
   const [pricePeriod, setPricePeriod] = useState(1);
+  const [promoCode, setPromoCode] = useState("");
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState(null);
+  const [promoValid, setPromoValid] = useState(null);
+  const [promoData, setPromoData] = useState(null);
 
   const pains = [
     {
@@ -169,6 +174,35 @@ export default function LandingPage({ onLogin, onNavigate }) {
     onLogin?.("signup");
   };
 
+  const handlePromoCode = async () => {
+    if (!promoCode.trim()) return;
+    setPromoLoading(true);
+    setPromoError(null);
+    try {
+      const codeData = await api.validatePromoCode(promoCode);
+      setPromoValid(codeData);
+      setPromoData(codeData);
+    } catch (err) {
+      setPromoError(err.message || "Código no válido");
+      setPromoValid(null);
+    } finally {
+      setPromoLoading(false);
+    }
+  };
+
+  const handleCreateGroupWithPromo = async () => {
+    // Si hay código promocional, validarlo antes de crear el grupo
+    if (promoCode.trim()) {
+      if (!promoValid) {
+        // Intenta validar primero
+        await handlePromoCode();
+        if (!promoValid) return; // El error ya se mostró
+      }
+      // Si ya estaba validado, usarlo directamente
+    }
+    onLogin?.("signup", { promoCode: promoCode.trim() || null });
+  };
+
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--bg, #090d16)", color: "var(--text, #ffffff)" }}>
       <PublicHeader activePath="/" onNavigate={onNavigate} />
@@ -236,6 +270,53 @@ export default function LandingPage({ onLogin, onNavigate }) {
         </p>
 
         <div style={{ display: "flex", justifyContent: "center", gap: "1rem", flexWrap: "wrap", marginBottom: "3rem" }}>
+          {/* Campo de código promocional */}
+          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginBottom: "0.75rem" }}>
+            <input
+              type="text"
+              placeholder="Código promocional (opcional)"
+              value={promoCode}
+              onChange={(e) => setPromoCode(e.target.value.trim().toUpperCase())}
+              style={{
+                padding: "0.75rem 1rem",
+                borderRadius: "8px",
+                border: "1px solid var(--border, rgba(255, 255, 255, 0.15))",
+                background: "rgba(0, 0, 0, 0.2)",
+                color: "#ffffff",
+                fontSize: "0.95rem",
+                width: "200px",
+                maxWidth: "100%",
+              }}
+            />
+            <button
+              type="button"
+              onClick={handlePromoCode}
+              disabled={promoLoading || !promoCode.trim()}
+              style={{
+                padding: "0.75rem 1rem",
+                borderRadius: "8px",
+                background: promoLoading ? "var(--text-muted, #64748b)" : "linear-gradient(135deg, #10b981, #059669)",
+                color: "#ffffff",
+                fontWeight: "800",
+                fontSize: "0.9rem",
+                border: "none",
+                cursor: promoLoading ? "not-allowed" : "pointer",
+                opacity: promoLoading ? 0.6 : 1,
+              }}
+            >
+              {promoLoading ? "Verificando…" : "Validar código"}
+            </button>
+          </div>
+          {promoError && (
+            <p style={{ fontSize: "0.8rem", color: "#fca5a5", marginTop: "0.5rem", marginLeft: "0" }}>
+              {promoError}
+            </p>
+          )}
+          {promoValid && promoData && (
+            <p style={{ fontSize: "0.8rem", color: "#10b981", marginTop: "0.5rem", marginLeft: "0" }}>
+              ✓ Código válido: {promoData.free_days} días gratis en plan {promoData.position_short === "basic" ? "Básico" : "Plus"}
+            </p>
+          )}
           <button
             type="button"
             onClick={handleSignup}
