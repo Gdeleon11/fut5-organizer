@@ -4,8 +4,8 @@
  * Security model
  *  1. Svix signature over the RAW body (RECURRENTE_WEBHOOK_SECRET), ±5 min.
  *  2. Dedup by svix-id (payment_webhook_events); processed events → 200 no-op.
- *  3. Payload is never trusted for crediting: checkout and subscription are
- *     re-fetched from Recurrente with our secret key; status, amount, currency,
+ *  3. Payload is never trusted for crediting: the intent, checkout and
+ *     subscription are re-fetched from Recurrente with our secret key; status, amount, currency,
  *     live_mode and our own f5_checkout_id metadata must match the pending
  *     checkout we created server-side.
  *  4. Activation/renewal is one SQL transaction (apply_verified_payment) with a
@@ -195,8 +195,14 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId }) {
 
   await fetchVerified(() => client.verifyEnvironment());
 
-  let subscriptionId = payload.subscription?.id || null;
-  let providerCheckoutId = payload.checkout?.id || null;
+  // The intent must exist in Recurrente and be succeeded; links come from it,
+  // not from the payload.
+  const intent = await fetchVerified(() => client.getIntent(paymentId));
+  if (intent?.status !== "succeeded") throw new WebhookReject(409, "intent_not_succeeded");
+  if (intent.currency !== "GTQ") throw new WebhookReject(400, "amount_mismatch");
+
+  let subscriptionId = intent.subscription?.id || null;
+  let providerCheckoutId = intent.checkout?.id || null;
   let subscription = null;
 
   if (subscriptionId) {
@@ -222,6 +228,7 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId }) {
   if (checkout.currency !== "GTQ" || Number(checkout.total_in_cents) !== Number(local.amount_cents)) {
     throw new WebhookReject(400, "amount_mismatch");
   }
+  if (Number(intent.amount_in_cents) !== Number(local.amount_cents)) throw new WebhookReject(400, "amount_mismatch");
   if (payload.amount_in_cents != null && Number(payload.amount_in_cents) !== Number(local.amount_cents)) {
     throw new WebhookReject(400, "amount_mismatch");
   }
@@ -237,7 +244,7 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId }) {
 
   const result = await rest.rpc("apply_verified_payment", {
     p_checkout_id: local.id,
-    p_provider_payment_id: paymentId,
+    p_provider_payment_id: intent.id || paymentId,
     p_provider_subscription_id: subscriptionId,
     p_amount_cents: local.amount_cents,
     p_currency: "GTQ",

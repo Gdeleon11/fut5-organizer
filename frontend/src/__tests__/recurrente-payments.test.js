@@ -55,7 +55,7 @@ function createFake({ environment = "sandbox" } = {}) {
     rpc: [],
     appliedPayments: new Set(),
   };
-  const rec = { checkouts: new Map(), subscriptions: new Map(), calls: [] };
+  const rec = { checkouts: new Map(), subscriptions: new Map(), intents: new Map(), calls: [] };
   const tokens = { "tok-admin-a": ADMIN_A, "tok-player-a": PLAYER_A, "tok-admin-b": ADMIN_B };
 
   async function fetchImpl(url, init = {}) {
@@ -73,7 +73,9 @@ function createFake({ environment = "sandbox" } = {}) {
         rec.checkouts.set(id, { id, status: "unpaid", total_in_cents: total, currency: "GTQ", live_mode: environment === "live", metadata: body.metadata, payment: null });
         return json(201, { id, checkout_url: `https://app.recurrente.com/checkout-session/${id}` });
       }
-      let m = u.pathname.match(/^\/api\/checkouts\/(.+)$/);
+      let m = u.pathname.match(/^\/api\/intents\/(.+)$/);
+      if (m) return rec.intents.has(m[1]) ? json(200, rec.intents.get(m[1])) : json(404, {});
+      m = u.pathname.match(/^\/api\/checkouts\/(.+)$/);
       if (m) return rec.checkouts.has(m[1]) ? json(200, rec.checkouts.get(m[1])) : json(404, {});
       m = u.pathname.match(/^\/api\/subscriptions\/(.+)$/);
       if (m) {
@@ -156,7 +158,12 @@ async function createCheckout(fake, { token = "tok-admin-a", groupId = GROUP_A, 
 }
 
 /** Simulates the customer paying the hosted checkout in Recurrente. */
+function addIntent(fake, id, { checkoutId = "ch_1", subId = "su_1", amount = 1000, status = "succeeded" } = {}) {
+  fake.rec.intents.set(id, { id, status, amount_in_cents: amount, currency: "GTQ", checkout: { id: checkoutId }, subscription: subId ? { id: subId } : null });
+}
+
 function payCheckout(fake, checkoutId, subId = "su_1") {
+  addIntent(fake, "in_1", { checkoutId, subId });
   const ch = fake.rec.checkouts.get(checkoutId);
   ch.status = "paid";
   ch.payment = { id: "pa_1", paymentable: { type: "Subscription", id: subId } };
@@ -280,9 +287,26 @@ describe("POST /api/subscriptions/webhook", () => {
   it("validly signed but unpaid checkout (declined card) does not activate", async () => {
     const fake = createFake();
     await createCheckout(fake);
+    addIntent(fake, "in_1", { subId: null }); // intent exists but checkout never became paid
     const handler = createWebhookHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV });
     const res = await call(handler, signedRequest(succeeded()));
     expect(res.statusCode).toBe(409);
+    expect(fake.db.rpc).toHaveLength(0);
+  });
+
+  it("signed event whose payment id does not exist in Recurrente (fixture / replayed template) credits nothing", async () => {
+    const { fake, handler } = await paidFlow();
+    const res = await call(handler, signedRequest(succeeded({ id: "in_fixture_fake" })));
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe("not_found_in_recurrente");
+    expect(fake.db.rpc).toHaveLength(0);
+  });
+
+  it("intent that is not succeeded does not activate", async () => {
+    const { fake, handler } = await paidFlow();
+    addIntent(fake, "in_pending", { status: "pending" });
+    const res = await call(handler, signedRequest(succeeded({ id: "in_pending" })));
+    expect(res.body.error).toBe("intent_not_succeeded");
     expect(fake.db.rpc).toHaveLength(0);
   });
 
@@ -344,7 +368,8 @@ describe("POST /api/subscriptions/webhook", () => {
   it("payments for products not created by F5 Manager are ignored", async () => {
     const { fake, handler } = await paidFlow();
     fake.rec.checkouts.set("ch_other", { id: "ch_other", status: "paid", total_in_cents: 9900, currency: "GTQ", metadata: {} });
-    const res = await call(handler, signedRequest(succeeded({ checkout: { id: "ch_other" }, amount_in_cents: 9900 })));
+    addIntent(fake, "in_other", { checkoutId: "ch_other", subId: null, amount: 9900 });
+    const res = await call(handler, signedRequest(succeeded({ id: "in_other", checkout: { id: "ch_other" }, amount_in_cents: 9900 })));
     expect(res.body.outcome).toBe("ignored_foreign_checkout");
     expect(fake.db.rpc).toHaveLength(0);
   });
@@ -353,6 +378,7 @@ describe("POST /api/subscriptions/webhook", () => {
     const { fake, handler } = await paidFlow();
     await call(handler, signedRequest(succeeded()));
     fake.rec.subscriptions.get("su_1").current_period_end = "2027-01-30T00:00:00Z";
+    addIntent(fake, "pa_2");
     const res = await call(handler, signedRequest({ event_type: "payment_intent.succeeded", id: "pa_2", amount_in_cents: 1000, currency: "GTQ", subscription: { id: "su_1" } }));
     expect(res.body.outcome).toBe("payment_applied");
     const calls = fake.db.rpc.filter((r) => r.fn === "apply_verified_payment");

@@ -130,6 +130,9 @@ export function createRecurrenteClient({ secretKey, mode, fetchImpl = globalThis
     getCheckout(id) {
       return request("GET", `/checkouts/${encodeURIComponent(id)}`);
     },
+    getIntent(id) {
+      return request("GET", `/intents/${encodeURIComponent(id)}`);
+    },
     getSubscription(id) {
       return request("GET", `/subscriptions/${encodeURIComponent(id)}`);
     },
