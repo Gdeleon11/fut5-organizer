@@ -53,6 +53,14 @@ idempotent, skips groups with a LIVE row, no fake payments. Rollback line includ
 `scripts/release/deploy-production.sh <sha>` — clean worktree of a pushed commit, tests, preflight of
 the five Production variables, `vercel deploy --prod`.
 
+## Current Production
+
+| | |
+|---|---|
+| Deployment | `dpl_53ZHDJZX33P1HuGoK5BkjvVWgzNk` (`fut5-organizer-j4bef6oc7`) from commit `0f83737` |
+| Previous revenue deploy | `dpl_ELh27VqdThnzyPUhAour9Qb3EGap` from `2f40376` (first LIVE charge) |
+| First LIVE charge | `in_hevkxrkz` (legacy `pa_k6bcyao5`), Q10.00 GTQ, fee Q2.45, Grupo Prueba, BASIC until 2026-12-29, renewal cancelled by owner |
+
 ## Rollback
 
 1. Frontend/API: `vercel rollback dpl_EHdDwHUKfTu23iCS2gZgzD7h4Qaz` (or `vercel promote` the same deployment).
