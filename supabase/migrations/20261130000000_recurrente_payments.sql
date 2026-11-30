@@ -131,7 +131,7 @@ CREATE OR REPLACE FUNCTION public.apply_verified_payment(
 ) RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   c public.subscription_checkouts%ROWTYPE;
@@ -235,7 +235,7 @@ CREATE OR REPLACE FUNCTION public.sync_subscription_status(
 ) RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   c public.subscription_checkouts%ROWTYPE;
@@ -272,7 +272,7 @@ CREATE OR REPLACE FUNCTION public.expire_group_subscriptions()
 RETURNS integer
 LANGUAGE sql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
   WITH x AS (
     UPDATE public.group_subscriptions SET status = 'expired', updated_at = now()
@@ -289,7 +289,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
   SELECT jsonb_build_object(
            'plan_tier', s.plan_tier,

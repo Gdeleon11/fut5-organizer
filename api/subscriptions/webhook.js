@@ -150,7 +150,10 @@ export function createWebhookHandler({ fetchImpl = globalThis.fetch, env = proce
     } catch (err) {
       const status = err instanceof WebhookReject ? err.status : 503;
       const outcome = err instanceof WebhookReject ? err.outcome : "processing_error";
-      await markEvent(rest, svixId, { outcome, error: String(err.message || err).slice(0, 500), processed: status < 500 });
+      // 409 = transient (checkout not yet paid, intent pending): leave unprocessed
+      // so Svix's retry is re-evaluated instead of being swallowed as duplicate.
+      const permanent = status < 500 && status !== 409;
+      await markEvent(rest, svixId, { outcome, error: String(err.message || err).slice(0, 500), processed: permanent });
       return res.status(status).json({ error: outcome });
     }
 

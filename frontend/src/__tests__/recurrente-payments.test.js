@@ -310,6 +310,19 @@ describe("POST /api/subscriptions/webhook", () => {
     expect(fake.db.rpc).toHaveLength(0);
   });
 
+  it("transient 409 (checkout not yet paid) is retried by Svix and applied once it is paid", async () => {
+    const fake = createFake();
+    await createCheckout(fake);
+    addIntent(fake, "in_1", { subId: null });
+    const handler = createWebhookHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV });
+    const req = signedRequest(succeeded(), { svixId: "msg_retry" });
+    expect((await call(handler, req)).statusCode).toBe(409);
+    payCheckout(fake, "ch_1");
+    const retry = await call(handler, req);
+    expect(retry.statusCode).toBe(200);
+    expect(retry.body.outcome).toBe("payment_applied");
+  });
+
   it("payment failed event is logged without activation", async () => {
     const { fake, handler } = await paidFlow();
     const res = await call(handler, signedRequest({ event_type: "intent.failed", id: "in_9", checkout: { id: "ch_1" }, details: { failure_reason: "card_declined" } }));
