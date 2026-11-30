@@ -31,6 +31,16 @@ pb=json.load(sys.stdin).get('protectionBypass') or {}
 print(next(k for k,v in pb.items() if v.get('scope')=='automation-bypass'))")"
 
 WEBHOOK_URL="https://$ALIAS_HOST/api/subscriptions/webhook?x-vercel-protection-bypass=$BYPASS"
+
+# Re-runs: drop earlier Sandbox endpoints pointing at this alias (their secret is unknown).
+for OLD in $(recurrente webhook-endpoints list --sandbox --compact | py "
+import json,sys
+d=json.load(sys.stdin); b=d.get('data') or d.get('body') or []
+items=b if isinstance(b,list) else b.get('data',[])
+print(' '.join(e['id'] for e in items if '$ALIAS_HOST' in (e.get('url') or '')))"); do
+  recurrente webhook-endpoints delete --sandbox --id "$OLD" --compact >/dev/null
+  echo "✓ Webhook Sandbox anterior eliminado ($OLD)"
+done
 WHSEC="$(recurrente webhook-endpoints create --sandbox --url "$WEBHOOK_URL" \
   --description "F5 Manager Preview (Staging) sandbox" --compact | py "
 import json,sys
@@ -42,11 +52,11 @@ if not s.startswith('whsec_'): sys.exit('ABORT: respuesta sin signingSecret')
 print(s)")"
 echo "✓ Webhook Sandbox registrado en https://$ALIAS_HOST/api/subscriptions/webhook"
 
-for NAME in RECURRENTE_SECRET_KEY RECURRENTE_WEBHOOK_SECRET RECURRENTE_ENV; do
-  vercel env rm "$NAME" preview --yes >/dev/null 2>&1 || true
-done
-printf %s "$KEY"   | vercel env add RECURRENTE_SECRET_KEY preview --sensitive >/dev/null
-printf %s "$WHSEC" | vercel env add RECURRENTE_WEBHOOK_SECRET preview --sensitive >/dev/null
-printf %s "test"   | vercel env add RECURRENTE_ENV preview >/dev/null
+VA=(--non-interactive --yes --force)   # all Preview branches, no prompts
+printf %s "$KEY"   | vercel env add RECURRENTE_SECRET_KEY preview --sensitive "${VA[@]}" >/dev/null
+printf %s "$WHSEC" | vercel env add RECURRENTE_WEBHOOK_SECRET preview --sensitive "${VA[@]}" >/dev/null
+printf %s "test"   | vercel env add RECURRENTE_ENV preview "${VA[@]}" >/dev/null
 unset KEY WHSEC BYPASS
+N="$(vercel env ls preview 2>/dev/null | grep -cE '^ +RECURRENTE_(SECRET_KEY|WEBHOOK_SECRET|ENV) ' || true)"
+[ "$N" = "3" ] || { echo "ABORT: Vercel Preview tiene $N/3 variables RECURRENTE_*" >&2; exit 1; }
 echo "✓ Variables RECURRENTE_* guardadas en Vercel Preview (Production no se tocó)"
