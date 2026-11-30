@@ -27,6 +27,18 @@ export const PLANS = Object.freeze({
  */
 export const PLUS_LIVE_ENABLED = false;
 
+/**
+ * Pilot gate (server-side). BILLING_PILOT_GROUP_IDS = comma-separated group ids,
+ * or "*" for everyone. In LIVE an unset/empty value means NOBODY can buy
+ * (fail-closed). In TEST an unset value leaves Sandbox QA open.
+ */
+export function billingAllowedForGroup(env, mode, groupId) {
+  const raw = String(env.BILLING_PILOT_GROUP_IDS || "").trim();
+  if (!raw) return mode === "test";
+  if (raw === "*") return true;
+  return raw.split(",").map((v) => v.trim().toLowerCase()).includes(String(groupId).toLowerCase());
+}
+
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export class RecurrenteConfigError extends Error {

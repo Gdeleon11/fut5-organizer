@@ -226,8 +226,9 @@ describe("POST /api/subscriptions/checkout", () => {
     expect(res.statusCode).toBe(201);
     expect(fake.rec.calls.find((c) => c.path === "/api/checkouts").body.items[0].amount_in_cents).toBe(5000);
     const live = createFake({ environment: "live" });
-    const blocked = await createCheckout(live, { planTier: "plus", env: { ...TEST_ENV, RECURRENTE_ENV: "live", RECURRENTE_SECRET_KEY: "sk_live_fake", VERCEL_ENV: "production" } });
+    const blocked = await createCheckout(live, { planTier: "plus", env: { ...TEST_ENV, RECURRENTE_ENV: "live", RECURRENTE_SECRET_KEY: "sk_live_fake", VERCEL_ENV: "production", BILLING_PILOT_GROUP_IDS: "*" } });
     expect(blocked.statusCode).toBe(403);
+    expect(blocked.body.error).toMatch(/PLUS/);
     expect(live.rec.calls).toHaveLength(0);
   });
   it("players never pay: only group admins can open a checkout", async () => {
@@ -244,7 +245,7 @@ describe("POST /api/subscriptions/checkout", () => {
     const fake = createFake();
     expect((await createCheckout(fake, { method: "bank_transfer" })).statusCode).toBe(409);
     const live = createFake({ environment: "live" });
-    const res = await createCheckout(live, { method: "bank_transfer", env: { ...TEST_ENV, RECURRENTE_ENV: "live", RECURRENTE_SECRET_KEY: "sk_live_fake", VERCEL_ENV: "production" } });
+    const res = await createCheckout(live, { method: "bank_transfer", env: { ...TEST_ENV, RECURRENTE_ENV: "live", RECURRENTE_SECRET_KEY: "sk_live_fake", VERCEL_ENV: "production", BILLING_PILOT_GROUP_IDS: GROUP_A } });
     expect(res.statusCode).toBe(201);
     const item = live.rec.calls.find((c) => c.path === "/api/checkouts").body.items[0];
     expect(item).toMatchObject({ charge_type: "one_time", payment_method_types: ["bank_transfer"], amount_in_cents: 1000 });
@@ -253,6 +254,28 @@ describe("POST /api/subscriptions/checkout", () => {
     const fake = createFake();
     fake.db.subs.push({ id: "s1", group_id: GROUP_A, environment: "test", plan_tier: "basic", status: "active", valid_until: "2099-01-01", provider_subscription_id: "su_1", cancel_at_period_end: false });
     expect((await createCheckout(fake)).statusCode).toBe(409);
+  });
+});
+
+describe("Pilot gate (BILLING_PILOT_GROUP_IDS)", () => {
+  const LIVE = { ...TEST_ENV, RECURRENTE_ENV: "live", RECURRENTE_SECRET_KEY: "sk_live_fake", VERCEL_ENV: "production" };
+  it("LIVE without allowlist: nobody can buy (fail-closed), before touching Recurrente", async () => {
+    const fake = createFake({ environment: "live" });
+    const res = await createCheckout(fake, { env: LIVE });
+    expect(res.statusCode).toBe(403);
+    expect(fake.rec.calls).toHaveLength(0);
+  });
+  it("LIVE with allowlist: only the pilot group can buy; other admins get 403", async () => {
+    const fake = createFake({ environment: "live" });
+    const env = { ...LIVE, BILLING_PILOT_GROUP_IDS: GROUP_A };
+    expect((await createCheckout(fake, { env })).statusCode).toBe(201);
+    expect((await createCheckout(fake, { env, token: "tok-admin-b", groupId: GROUP_B })).statusCode).toBe(403);
+    expect(fake.rec.calls.filter((c) => c.path === "/api/checkouts")).toHaveLength(1);
+  });
+  it("'*' opens billing to every admin", async () => {
+    const fake = createFake({ environment: "live" });
+    const env = { ...LIVE, BILLING_PILOT_GROUP_IDS: "*" };
+    expect((await createCheckout(fake, { env, token: "tok-admin-b", groupId: GROUP_B })).statusCode).toBe(201);
   });
 });
 

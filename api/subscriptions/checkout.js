@@ -11,6 +11,7 @@ import {
   PLUS_LIVE_ENABLED,
   UUID_RE,
   RecurrenteConfigError,
+  billingAllowedForGroup,
   bearerToken,
   createRecurrenteClient,
   createServiceRest,
@@ -49,6 +50,9 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
       return res.status(err.status || 503).json({ error: err.message });
     }
 
+    if (!billingAllowedForGroup(env, cfg.mode, groupId)) {
+      return res.status(403).json({ error: "Los planes todavía no están disponibles para este grupo." });
+    }
     if (plan.tier === "plus" && cfg.mode === "live" && !PLUS_LIVE_ENABLED) {
       return res.status(403).json({ error: "El plan PLUS aún no está disponible." });
     }

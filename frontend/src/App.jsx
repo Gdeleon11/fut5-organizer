@@ -9,6 +9,14 @@ import { matchCapacity } from "./matchday/matchdayModel.js";
 import AdBanner from "./components/AdBanner.jsx";
 import GroupBillingPanel from "./components/GroupBillingPanel.jsx";
 
+// Pilot gate (UI). Mirrors BILLING_PILOT_GROUP_IDS on the server, which is the
+// real enforcement. Unset = visible (Preview/Sandbox), "*" = everyone.
+const BILLING_PILOT = String(import.meta.env.VITE_BILLING_PILOT_GROUP_IDS || "").trim();
+function billingVisibleForGroup(groupId) {
+  if (!BILLING_PILOT || BILLING_PILOT === "*") return true;
+  return BILLING_PILOT.split(",").map((v) => v.trim().toLowerCase()).includes(String(groupId).toLowerCase());
+}
+
 import PostMatchSurveyModal from "./components/PostMatchSurveyModal.jsx";
 import AuthScreen from "./pages/AuthScreen.jsx";
 import GroupOnboardingPage from "./pages/GroupOnboardingPage.jsx";
@@ -2604,7 +2612,7 @@ export default function App() {
           <GroupsPage key={groupsTab} initialTab={groupsTab} activeGroupId={activeGroupId} memberships={memberships}
             isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} settings={settings} onUpdateSettings={updateSettings}
             radarSettings={isSuperAdmin && radarApi ? <RadarSettingsCard groupId={activeGroupId} radarApi={radarApi} /> : null}
-            billingPanel={isAdmin && activeGroupId ? (
+            billingPanel={isAdmin && activeGroupId && billingVisibleForGroup(activeGroupId) ? (
               <GroupBillingPanel groupId={activeGroupId} returnState={billingReturn} onPlanChange={setGroupPlan} />
             ) : null}
             onCreateGroup={createGroup} onSwitchGroup={switchGroup}

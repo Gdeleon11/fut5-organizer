@@ -158,3 +158,20 @@ BEGIN
   RAISE NOTICE 'ok 10 rls';
 END $$;
 RESET ROLE;
+
+-- 11. Courtesy row (provider='courtesy') then a real payment: never shortens, records payment
+DO $$
+DECLARE s record;
+BEGIN
+  INSERT INTO public.groups (id, name) VALUES ('dddddddd-0000-4000-8000-000000000004', 'Cortesía');
+  INSERT INTO public.group_subscriptions (group_id, plan_tier, status, valid_from, valid_until, environment, provider)
+  VALUES ('dddddddd-0000-4000-8000-000000000004', 'basic', 'active', current_date, current_date + 30, 'test', 'courtesy');
+  INSERT INTO public.subscription_checkouts (id, group_id, plan_tier, method, amount_cents, environment, provider_checkout_id)
+  VALUES ('c0000000-0000-4000-8000-00000000000d', 'dddddddd-0000-4000-8000-000000000004', 'basic', 'card_recurring', 1000, 'test', 'ch_court');
+  PERFORM public.apply_verified_payment('c0000000-0000-4000-8000-00000000000d', 'in_court', 'su_court', 1000, 'GTQ', now() + interval '10 days', 'mc');
+  SELECT * INTO s FROM public.group_subscriptions WHERE group_id = 'dddddddd-0000-4000-8000-000000000004';
+  ASSERT s.valid_until = current_date + 30, 'courtesy not shortened: ' || s.valid_until;
+  ASSERT s.provider = 'recurrente' AND s.provider_subscription_id = 'su_court' AND s.status = 'active';
+  ASSERT (SELECT count(*) FROM public.subscription_payments WHERE group_id = s.group_id) = 1;
+  RAISE NOTICE 'ok 11 courtesy then paid';
+END $$;
