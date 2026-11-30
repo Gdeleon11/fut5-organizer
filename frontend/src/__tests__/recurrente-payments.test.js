@@ -1,0 +1,403 @@
+/**
+ * Recurrente payment engine — LOCAL SIMULATED tests (no network).
+ * Recurrente and Supabase are replaced by an in-memory fake; these tests prove
+ * the server logic, not a real TEST transaction.
+ */
+import crypto from "node:crypto";
+import { describe, expect, it, beforeEach } from "vitest";
+import { createCheckoutHandler } from "../../../api/subscriptions/checkout.js";
+import { createWebhookHandler } from "../../../api/subscriptions/webhook.js";
+import { createCancelHandler } from "../../../api/subscriptions/cancel.js";
+import { _resetEnvCacheForTests, signSvixPayload, verifySvixSignature } from "../../../api/_lib/recurrente.js";
+
+const WHSEC = `whsec_${Buffer.from("test-signing-secret-32-bytes-long!").toString("base64")}`;
+const GROUP_A = "aaaaaaaa-0000-4000-8000-000000000001";
+const GROUP_B = "bbbbbbbb-0000-4000-8000-000000000002";
+const ADMIN_A = "11111111-0000-4000-8000-000000000001";
+const PLAYER_A = "22222222-0000-4000-8000-000000000002";
+const ADMIN_B = "33333333-0000-4000-8000-000000000003";
+
+const TEST_ENV = {
+  RECURRENTE_ENV: "test",
+  RECURRENTE_SECRET_KEY: "sk_test_fake",
+  RECURRENTE_WEBHOOK_SECRET: WHSEC,
+  VERCEL_ENV: "preview",
+  SUPABASE_URL: "https://staging.supabase.co",
+  SUPABASE_SERVICE_ROLE_KEY: "service-role",
+};
+
+function makeRes() {
+  return {
+    statusCode: 200,
+    body: null,
+    headers: {},
+    setHeader(k, v) { this.headers[k] = v; },
+    status(c) { this.statusCode = c; return this; },
+    json(b) { this.body = b; return this; },
+  };
+}
+
+function json(status, body) {
+  return { ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) };
+}
+
+/** In-memory Recurrente + Supabase. */
+function createFake({ environment = "sandbox" } = {}) {
+  const db = {
+    members: [
+      { group_id: GROUP_A, profile_id: ADMIN_A, role: "admin", is_active: true },
+      { group_id: GROUP_A, profile_id: PLAYER_A, role: "player", is_active: true },
+      { group_id: GROUP_B, profile_id: ADMIN_B, role: "admin", is_active: true },
+    ],
+    subs: [],
+    checkouts: [],
+    events: new Map(),
+    rpc: [],
+    appliedPayments: new Set(),
+  };
+  const rec = { checkouts: new Map(), subscriptions: new Map(), calls: [] };
+  const tokens = { "tok-admin-a": ADMIN_A, "tok-player-a": PLAYER_A, "tok-admin-b": ADMIN_B };
+
+  async function fetchImpl(url, init = {}) {
+    const u = new URL(url);
+    const method = init.method || "GET";
+    const body = init.body ? JSON.parse(init.body) : undefined;
+
+    if (u.host === "app.recurrente.com") {
+      rec.calls.push({ method, path: u.pathname, headers: init.headers, body });
+      if (init.headers["X-SECRET-KEY"] !== "sk_test_fake" && init.headers["X-SECRET-KEY"] !== "sk_live_fake") return json(401, {});
+      if (u.pathname === "/api/test") return json(200, { environment, sandbox_id: "sbx_1" });
+      if (u.pathname === "/api/checkouts" && method === "POST") {
+        const id = `ch_${rec.checkouts.size + 1}`;
+        const total = body.items.reduce((a, i) => a + i.amount_in_cents * (i.quantity || 1), 0);
+        rec.checkouts.set(id, { id, status: "unpaid", total_in_cents: total, currency: "GTQ", live_mode: environment === "live", metadata: body.metadata, payment: null });
+        return json(201, { id, checkout_url: `https://app.recurrente.com/checkout-session/${id}` });
+      }
+      let m = u.pathname.match(/^\/api\/checkouts\/(.+)$/);
+      if (m) return rec.checkouts.has(m[1]) ? json(200, rec.checkouts.get(m[1])) : json(404, {});
+      m = u.pathname.match(/^\/api\/subscriptions\/(.+)$/);
+      if (m) {
+        const s = rec.subscriptions.get(m[1]);
+        if (!s) return json(404, {});
+        if (method === "PUT") Object.assign(s, body);
+        return json(200, s);
+      }
+      return json(404, {});
+    }
+
+    // Supabase
+    if (u.pathname === "/auth/v1/user") {
+      const t = String(init.headers.Authorization).replace("Bearer ", "");
+      return tokens[t] ? json(200, { id: tokens[t] }) : json(401, {});
+    }
+    const q = Object.fromEntries(u.searchParams);
+    const eq = (k) => (q[k] || "").replace(/^eq\./, "");
+    if (u.pathname === "/rest/v1/group_members") {
+      return json(200, db.members.filter((r) => r.group_id === eq("group_id") && r.profile_id === eq("profile_id") && r.is_active));
+    }
+    if (u.pathname === "/rest/v1/group_subscriptions") {
+      if (method === "PATCH") {
+        const row = db.subs.find((r) => r.id === eq("id"));
+        Object.assign(row, body);
+        return json(200, [row]);
+      }
+      return json(200, db.subs.filter((r) => r.group_id === eq("group_id") && r.environment === eq("environment")));
+    }
+    if (u.pathname === "/rest/v1/groups") return json(200, [{ id: eq("id"), name: "Grupo" }]);
+    if (u.pathname === "/rest/v1/subscription_checkouts") {
+      if (method === "POST") {
+        const row = { id: crypto.randomUUID(), ...body };
+        db.checkouts.push(row);
+        return json(201, [row]);
+      }
+      if (method === "PATCH") {
+        const row = db.checkouts.find((r) => r.id === eq("id"));
+        Object.assign(row, body);
+        return json(200, [row]);
+      }
+      return json(200, db.checkouts.filter((r) => r.provider_checkout_id === decodeURIComponent(eq("provider_checkout_id"))));
+    }
+    if (u.pathname === "/rest/v1/payment_webhook_events") {
+      const id = decodeURIComponent(eq("svix_id") || body?.svix_id || "");
+      if (method === "GET") return json(200, db.events.has(id) ? [db.events.get(id)] : []);
+      if (method === "POST") { if (!db.events.has(body.svix_id)) db.events.set(body.svix_id, { ...body, processed_at: null }); return json(201, null); }
+      if (method === "PATCH") { Object.assign(db.events.get(id), body); return json(200, []); }
+    }
+    if (u.pathname.startsWith("/rest/v1/rpc/")) {
+      const fn = u.pathname.split("/").pop();
+      db.rpc.push({ fn, args: body });
+      if (fn === "apply_verified_payment") {
+        const dup = db.appliedPayments.has(body.p_provider_payment_id);
+        db.appliedPayments.add(body.p_provider_payment_id);
+        return json(200, { duplicate: dup, valid_until: "2027-01-01" });
+      }
+      return json(200, { updated: 1 });
+    }
+    return json(404, {});
+  }
+  return { db, rec, fetchImpl };
+}
+
+function signedRequest(payload, { secret = WHSEC, svixId = `msg_${crypto.randomUUID()}`, ts = Math.floor(Date.now() / 1000) } = {}) {
+  const raw = JSON.stringify(payload);
+  const sig = signSvixPayload(secret, svixId, String(ts), raw);
+  return { method: "POST", headers: { "svix-id": svixId, "svix-timestamp": String(ts), "svix-signature": `v1,${sig}` }, body: raw };
+}
+
+async function call(handler, req) {
+  const res = makeRes();
+  await handler(req, res);
+  return res;
+}
+
+async function createCheckout(fake, { token = "tok-admin-a", groupId = GROUP_A, planTier = "basic", method = "card", env = TEST_ENV, extra = {} } = {}) {
+  const handler = createCheckoutHandler({ fetchImpl: fake.fetchImpl, env });
+  return call(handler, { method: "POST", headers: { authorization: `Bearer ${token}`, host: "f5manager.lat" }, body: { groupId, planTier, method, ...extra } });
+}
+
+/** Simulates the customer paying the hosted checkout in Recurrente. */
+function payCheckout(fake, checkoutId, subId = "su_1") {
+  const ch = fake.rec.checkouts.get(checkoutId);
+  ch.status = "paid";
+  ch.payment = { id: "pa_1", paymentable: { type: "Subscription", id: subId } };
+  fake.rec.subscriptions.set(subId, { id: subId, status: "active", checkout: { id: checkoutId }, current_period_end: "2026-12-30T00:00:00Z", cancel_at_period_end: false });
+}
+
+beforeEach(() => _resetEnvCacheForTests());
+
+describe("Svix signature", () => {
+  it("accepts a correctly signed body and rejects tampering, wrong secret and stale timestamps", () => {
+    const req = signedRequest({ a: 1 });
+    expect(verifySvixSignature(WHSEC, req.headers, req.body).ok).toBe(true);
+    expect(verifySvixSignature(WHSEC, req.headers, req.body.replace("1", "2")).ok).toBe(false);
+    const other = `whsec_${Buffer.from("another-secret").toString("base64")}`;
+    expect(verifySvixSignature(other, req.headers, req.body).ok).toBe(false);
+    const old = signedRequest({ a: 1 }, { ts: Math.floor(Date.now() / 1000) - 3600 });
+    expect(verifySvixSignature(WHSEC, old.headers, old.body).reason).toBe("timestamp_out_of_tolerance");
+  });
+});
+
+describe("Environment separation", () => {
+  it("refuses a LIVE key when RECURRENTE_ENV=test", async () => {
+    const fake = createFake();
+    const res = await createCheckout(fake, { env: { ...TEST_ENV, RECURRENTE_SECRET_KEY: "sk_live_fake" } });
+    expect(res.statusCode).toBe(503);
+    expect(fake.rec.calls).toHaveLength(0);
+  });
+  it("refuses LIVE outside Vercel Production and TEST inside Production", async () => {
+    const fake = createFake({ environment: "live" });
+    const live = await createCheckout(fake, { env: { ...TEST_ENV, RECURRENTE_ENV: "live", RECURRENTE_SECRET_KEY: "sk_live_fake" } });
+    expect(live.statusCode).toBe(503);
+    const testInProd = await createCheckout(fake, { env: { ...TEST_ENV, VERCEL_ENV: "production" } });
+    expect(testInProd.statusCode).toBe(503);
+  });
+  it("verifies GET /api/test reports 'sandbox' before any payment operation", async () => {
+    const fake = createFake({ environment: "live" }); // key says test, account says live
+    const res = await createCheckout(fake);
+    expect(res.statusCode).toBe(503);
+    expect(fake.rec.calls.map((c) => c.path)).toEqual(["/api/test"]);
+  });
+});
+
+describe("POST /api/subscriptions/checkout", () => {
+  it("BASIC Q10: monthly recurring card checkout priced on the server", async () => {
+    const fake = createFake();
+    const res = await createCheckout(fake, { extra: { amountCents: 1 } });
+    expect(res.statusCode).toBe(201);
+    expect(res.body.checkoutUrl).toMatch(/^https:\/\/app\.recurrente\.com\//);
+    const post = fake.rec.calls.find((c) => c.path === "/api/checkouts");
+    expect(post.headers["X-SECRET-KEY"]).toBe("sk_test_fake");
+    expect(post.headers["Idempotency-Key"]).toBe(fake.db.checkouts[0].id);
+    expect(post.body.items[0]).toMatchObject({ amount_in_cents: 1000, currency: "GTQ", charge_type: "recurring", billing_interval: "month", billing_interval_count: 1 });
+    expect(post.body.metadata).toMatchObject({ f5_checkout_id: fake.db.checkouts[0].id, group_id: GROUP_A, plan_tier: "basic", environment: "test" });
+    expect(post.body.success_url).toContain("https://f5manager.lat/?billing=return");
+    expect(fake.db.checkouts[0]).toMatchObject({ amount_cents: 1000, status: "pending", provider_checkout_id: "ch_1" });
+  });
+  it("PLUS Q50 is available in TEST and blocked in LIVE until its ad-free benefit is validated", async () => {
+    const fake = createFake();
+    const res = await createCheckout(fake, { planTier: "plus" });
+    expect(res.statusCode).toBe(201);
+    expect(fake.rec.calls.find((c) => c.path === "/api/checkouts").body.items[0].amount_in_cents).toBe(5000);
+    const live = createFake({ environment: "live" });
+    const blocked = await createCheckout(live, { planTier: "plus", env: { ...TEST_ENV, RECURRENTE_ENV: "live", RECURRENTE_SECRET_KEY: "sk_live_fake", VERCEL_ENV: "production" } });
+    expect(blocked.statusCode).toBe(403);
+    expect(live.rec.calls).toHaveLength(0);
+  });
+  it("players never pay: only group admins can open a checkout", async () => {
+    const fake = createFake();
+    expect((await createCheckout(fake, { token: "tok-player-a" })).statusCode).toBe(403);
+    expect((await createCheckout(fake, { token: "bad" })).statusCode).toBe(401);
+    expect(fake.rec.calls.filter((c) => c.path === "/api/checkouts")).toHaveLength(0);
+  });
+  it("cross-group: admin of B cannot buy for A", async () => {
+    const fake = createFake();
+    expect((await createCheckout(fake, { token: "tok-admin-b", groupId: GROUP_A })).statusCode).toBe(403);
+  });
+  it("bank transfer is one-time (user-initiated renewal) and refused in Sandbox", async () => {
+    const fake = createFake();
+    expect((await createCheckout(fake, { method: "bank_transfer" })).statusCode).toBe(409);
+    const live = createFake({ environment: "live" });
+    const res = await createCheckout(live, { method: "bank_transfer", env: { ...TEST_ENV, RECURRENTE_ENV: "live", RECURRENTE_SECRET_KEY: "sk_live_fake", VERCEL_ENV: "production" } });
+    expect(res.statusCode).toBe(201);
+    const item = live.rec.calls.find((c) => c.path === "/api/checkouts").body.items[0];
+    expect(item).toMatchObject({ charge_type: "one_time", payment_method_types: ["bank_transfer"], amount_in_cents: 1000 });
+  });
+  it("does not open a second card subscription for a group that already has one", async () => {
+    const fake = createFake();
+    fake.db.subs.push({ id: "s1", group_id: GROUP_A, environment: "test", plan_tier: "basic", status: "active", valid_until: "2099-01-01", provider_subscription_id: "su_1", cancel_at_period_end: false });
+    expect((await createCheckout(fake)).statusCode).toBe(409);
+  });
+});
+
+describe("POST /api/subscriptions/webhook", () => {
+  async function paidFlow() {
+    const fake = createFake();
+    await createCheckout(fake);
+    payCheckout(fake, "ch_1");
+    const handler = createWebhookHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV });
+    return { fake, handler };
+  }
+  const succeeded = (over = {}) => ({ event_type: "intent.succeeded", type: "payment", id: "in_1", amount_in_cents: 1000, currency: "GTQ", checkout: { id: "ch_1" }, ...over });
+
+  it("successful payment activates the group via the atomic RPC with server-verified values", async () => {
+    const { fake, handler } = await paidFlow();
+    const res = await call(handler, signedRequest(succeeded()));
+    expect(res.statusCode).toBe(200);
+    expect(res.body.outcome).toBe("payment_applied");
+    const rpc = fake.db.rpc.find((r) => r.fn === "apply_verified_payment");
+    expect(rpc.args).toMatchObject({ p_checkout_id: fake.db.checkouts[0].id, p_provider_payment_id: "in_1", p_provider_subscription_id: "su_1", p_amount_cents: 1000, p_currency: "GTQ", p_period_end: "2026-12-30T00:00:00Z" });
+  });
+
+  it("forged webhook (bad signature) is rejected before touching the database", async () => {
+    const { fake, handler } = await paidFlow();
+    const req = signedRequest(succeeded(), { secret: `whsec_${Buffer.from("attacker").toString("base64")}` });
+    const res = await call(handler, req);
+    expect(res.statusCode).toBe(401);
+    expect(fake.db.rpc).toHaveLength(0);
+    expect(fake.db.events.size).toBe(0);
+  });
+
+  it("validly signed but unpaid checkout (declined card) does not activate", async () => {
+    const fake = createFake();
+    await createCheckout(fake);
+    const handler = createWebhookHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV });
+    const res = await call(handler, signedRequest(succeeded()));
+    expect(res.statusCode).toBe(409);
+    expect(fake.db.rpc).toHaveLength(0);
+  });
+
+  it("payment failed event is logged without activation", async () => {
+    const { fake, handler } = await paidFlow();
+    const res = await call(handler, signedRequest({ event_type: "intent.failed", id: "in_9", checkout: { id: "ch_1" }, details: { failure_reason: "card_declined" } }));
+    expect(res.statusCode).toBe(200);
+    expect(res.body.outcome).toBe("payment_failed");
+    expect(fake.db.rpc).toHaveLength(0);
+  });
+
+  it("duplicate delivery (same svix-id) is a no-op", async () => {
+    const { fake, handler } = await paidFlow();
+    const req = signedRequest(succeeded(), { svixId: "msg_dup" });
+    expect((await call(handler, req)).statusCode).toBe(200);
+    const again = await call(handler, req);
+    expect(again.body.duplicate).toBe(true);
+    expect(fake.db.rpc.filter((r) => r.fn === "apply_verified_payment")).toHaveLength(1);
+  });
+
+  it("same payment re-sent under a new svix-id is credited once (DB-level idempotency)", async () => {
+    const { handler } = await paidFlow();
+    await call(handler, signedRequest(succeeded()));
+    const res = await call(handler, signedRequest(succeeded()));
+    expect(res.body.outcome).toBe("payment_already_applied");
+  });
+
+  it("amount mismatch between Recurrente and our checkout is rejected", async () => {
+    const { fake, handler } = await paidFlow();
+    fake.rec.checkouts.get("ch_1").total_in_cents = 100;
+    const res = await call(handler, signedRequest(succeeded()));
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe("amount_mismatch");
+    expect(fake.db.rpc).toHaveLength(0);
+  });
+
+  it("signed payload claiming a different amount is rejected", async () => {
+    const { fake, handler } = await paidFlow();
+    const res = await call(handler, signedRequest(succeeded({ amount_in_cents: 5000 })));
+    expect(res.statusCode).toBe(400);
+    expect(fake.db.rpc).toHaveLength(0);
+  });
+
+  it("metadata pointing at another group's checkout is rejected (cross-group)", async () => {
+    const { fake, handler } = await paidFlow();
+    fake.rec.checkouts.get("ch_1").metadata.group_id = GROUP_B;
+    const res = await call(handler, signedRequest(succeeded()));
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe("metadata_mismatch");
+  });
+
+  it("LIVE object delivered to the TEST endpoint is rejected", async () => {
+    const { fake, handler } = await paidFlow();
+    fake.rec.checkouts.get("ch_1").live_mode = true;
+    const res = await call(handler, signedRequest(succeeded()));
+    expect(res.body.error).toBe("environment_mismatch");
+  });
+
+  it("payments for products not created by F5 Manager are ignored", async () => {
+    const { fake, handler } = await paidFlow();
+    fake.rec.checkouts.set("ch_other", { id: "ch_other", status: "paid", total_in_cents: 9900, currency: "GTQ", metadata: {} });
+    const res = await call(handler, signedRequest(succeeded({ checkout: { id: "ch_other" }, amount_in_cents: 9900 })));
+    expect(res.body.outcome).toBe("ignored_foreign_checkout");
+    expect(fake.db.rpc).toHaveLength(0);
+  });
+
+  it("renewal: next month's charge extends to the new period end", async () => {
+    const { fake, handler } = await paidFlow();
+    await call(handler, signedRequest(succeeded()));
+    fake.rec.subscriptions.get("su_1").current_period_end = "2027-01-30T00:00:00Z";
+    const res = await call(handler, signedRequest({ event_type: "payment_intent.succeeded", id: "pa_2", amount_in_cents: 1000, currency: "GTQ", subscription: { id: "su_1" } }));
+    expect(res.body.outcome).toBe("payment_applied");
+    const calls = fake.db.rpc.filter((r) => r.fn === "apply_verified_payment");
+    expect(calls[1].args).toMatchObject({ p_provider_payment_id: "pa_2", p_period_end: "2027-01-30T00:00:00Z" });
+  });
+
+  it("subscription.cancel / past_due are synced from the subscription fetched from Recurrente", async () => {
+    const { fake, handler } = await paidFlow();
+    fake.rec.subscriptions.get("su_1").status = "cancelled";
+    const res = await call(handler, signedRequest({ event_type: "subscription.cancel", id: "su_1", status: "active" }));
+    expect(res.body.outcome).toBe("subscription_canceled");
+    fake.rec.subscriptions.get("su_1").status = "past_due";
+    await call(handler, signedRequest({ event_type: "subscription.past_due", id: "su_1" }));
+    const syncs = fake.db.rpc.filter((r) => r.fn === "sync_subscription_status").map((r) => r.args.p_status);
+    expect(syncs).toEqual(["canceled", "past_due"]);
+  });
+
+  it("reads the raw body from the request stream (Vercel Node runtime)", async () => {
+    const { fake, handler } = await paidFlow();
+    const signed = signedRequest(succeeded());
+    const stream = {
+      method: "POST",
+      headers: signed.headers,
+      readable: true,
+      readableEnded: false,
+      async *[Symbol.asyncIterator]() { yield Buffer.from(signed.body); },
+    };
+    const res = await call(handler, stream);
+    expect(res.statusCode).toBe(200);
+    expect(fake.db.rpc).toHaveLength(1);
+  });
+});
+
+describe("POST /api/subscriptions/cancel", () => {
+  it("schedules cancellation at period end in Recurrente; non-admins are refused", async () => {
+    const fake = createFake();
+    fake.db.subs.push({ id: "s1", group_id: GROUP_A, environment: "test", provider_subscription_id: "su_1", status: "active" });
+    fake.rec.subscriptions.set("su_1", { id: "su_1", status: "active" });
+    const handler = createCancelHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV });
+    const denied = await call(handler, { method: "POST", headers: { authorization: "Bearer tok-player-a" }, body: { groupId: GROUP_A } });
+    expect(denied.statusCode).toBe(403);
+    const ok = await call(handler, { method: "POST", headers: { authorization: "Bearer tok-admin-a" }, body: { groupId: GROUP_A } });
+    expect(ok.statusCode).toBe(200);
+    const put = fake.rec.calls.find((c) => c.method === "PUT");
+    expect(put).toMatchObject({ path: "/api/subscriptions/su_1", body: { cancel_at_period_end: true } });
+    expect(fake.db.subs[0].cancel_at_period_end).toBe(true);
+  });
+});

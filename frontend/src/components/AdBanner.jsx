@@ -11,12 +11,13 @@ export default function AdBanner({
   fullWidthResponsive = "true",
   sticky = false,
   pageContext = "",
+  adFree = false, // PLUS: sin anuncios dentro del grupo
 }) {
   // Allowed public publisher content pages where ads can be legally displayed under AdSense Policy
   const ALLOWED_PUBLIC_PAGES = ["landing", "blog", "blog-post", "nosotros", "caracteristicas", "faq"];
   
   const isAllowedPage = pageContext ? ALLOWED_PUBLIC_PAGES.includes(pageContext) : true;
-  const hasSlot = Boolean(dataAdSlot) && isAllowedPage;
+  const hasSlot = Boolean(dataAdSlot) && isAllowedPage && !adFree;
 
   useEffect(() => {
     if (!hasSlot) return;

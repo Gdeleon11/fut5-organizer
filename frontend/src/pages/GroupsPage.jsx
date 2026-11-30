@@ -157,6 +157,7 @@ export default function GroupsPage({
   onSwitchGroup,
   onUpdateDescription,
   radarSettings = null,
+  billingPanel = null,
   initialTab = "groups",
 }) {
   const { design } = useAppearance();
@@ -185,6 +186,7 @@ export default function GroupsPage({
   const tabs = [
     ["groups", "Mis grupos", Users],
     ["roles", "Roles y permisos", ShieldCheck],
+    ...(isAdmin && billingPanel ? [["billing", "Plan del grupo", KeyRound]] : []),
     ...(isSuperAdmin ? [["settings", "Configuración", Settings2]] : []),
   ];
 
@@ -228,6 +230,9 @@ export default function GroupsPage({
           </Section>
         )}
         {tab === "settings" && isSuperAdmin && radarSettings}
+        {tab === "billing" && isAdmin && billingPanel && (
+          <Section title="Plan del grupo" icon={KeyRound}>{billingPanel}</Section>
+        )}
 
         {tab === "groups" && (
           <>

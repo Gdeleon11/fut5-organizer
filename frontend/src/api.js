@@ -10,6 +10,30 @@ function requireSupabase() {
   return supabase;
 }
 
+async function billingRequest(path, payload) {
+  const client = requireSupabase();
+  const { data } = await client.auth.getSession();
+  const token = data?.session?.access_token;
+  if (!token) throw new Error("Iniciá sesión para continuar.");
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+  let body = null;
+  try {
+    body = await response.json();
+  } catch {
+    body = null;
+  }
+  if (!response.ok) {
+    const err = new Error(body?.error || "No se pudo completar la operación de pago.");
+    err.status = response.status;
+    throw err;
+  }
+  return body;
+}
+
 function raise(error) {
   if (error) {
     throw new Error(error.message);
@@ -2575,32 +2599,21 @@ ficá tus permisos.");
   // Suscripciones de grupo (Revenue V1)
   // ---------------------------------------------------------------------------
 
-  async listActiveSubscription(groupId) {
-    const client = requireSupabase();
-
-    const { data, error } = await client
-      .from("group_subscriptions")
-      .select("*")
-      .eq("group_id", groupId)
-      .eq("is_active", true)
-      .eq("status", "active")
-      .gte("valid_until", new Date().toISOString().slice(0, 10))
-      .order("created_at", { ascending: false })
-      .limit(1);
-
+  /** Effective plan of the group (members only). null = sin plan (todo sigue gratis). */
+  async getGroupPlan(groupId) {
+    if (!groupId) return null;
+    const { data, error } = await requireSupabase().rpc("group_plan", { p_group_id: groupId });
     if (error) return null;
-    return data && data.length > 0 ? data[0] : null;
+    return data || null;
   },
 
   async listSubscriptionPayments(groupId) {
-    const client = requireSupabase();
-
-    const { data, error } = await client
+    const { data, error } = await requireSupabase()
       .from("subscription_payments")
-      .select("*")
+      .select("id, plan_tier, amount_cents, currency, payment_date, validity_period_end, payment_method, environment")
       .eq("group_id", groupId)
-      .order("payment_date", { ascending: false });
-
+      .order("recorded_at", { ascending: false })
+      .limit(24);
     if (error) return [];
     return data || [];
   },
@@ -2628,74 +2641,15 @@ ficá tus permisos.");
   },
 
   // ---------------------------------------------------------------------------
-  // Suscripciones - Recurrente Checkout (Revenue V1)
+  // Recurrente (Revenue V1) — todo pasa por /api/subscriptions/* en servidor.
+  // El navegador nunca ve llaves ni acredita pagos.
   // ---------------------------------------------------------------------------
 
-  async createSubscriptionCheckout(payload) {
-    const client = requireSupabase();
-
-    const { RECURRENCE_SECRET_KEY, RECURRENCE_ENV } = import.meta.env;
-    if (!RECURRENCE_SECRET_KEY || !RECURRENCE_ENV) {
-      throw new Error("Recurrente no está configurado en el servidor.");
-    }
-
-    const response = await fetch("https://api.recurrente.com/v1/checkout", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RECURRENCE_SECRET_KEY}`,
-      },
-      body: JSON.stringify({
-        amount: payload.amountCents,
-        currency: payload.currency || "GTQ",
-        description: payload.description || `Suscripción ${payload.planTier} - ${payload.groupName}`,
-        reference: payload.paymentReference || `sub-${groupId}-${Date.now()}`,
-        success_url: `${window.location.origin}/grupos/${payload.groupId}?subscription=success`,
-        cancel_url: `${window.location.origin}/grupos/${payload.groupId}?subscription=cancelled`,
-        metadata: {
-          group_id: payload.groupId,
-          plan_tier: payload.planTier,
-          environment: RECURRENCE_ENV,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.error || "Error al crear checkout de suscripción.");
-    }
-
-    return response.data;
+  async createSubscriptionCheckout({ groupId, planTier, method = "card" }) {
+    return billingRequest("/api/subscriptions/checkout", { groupId, planTier, method });
   },
 
-  async verifySubscriptionPayment(payload) {
-    const client = requireSupabase();
-
-    const { RECURRENCE_WEBHOOK_SECRET } = import.meta.env;
-    if (!RECURRENCE_WEBHOOK_SECRET) {
-      throw new Error("Webhook de Recurrente no está configurado.");
-    }
-
-    const response = await fetch("https://api.recurrente.com/v1/webhooks/verify", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${RECURRENCE_WEBHOOK_SECRET}`,
-      },
-      body: JSON.stringify({
-        payment_id: payload.paymentId,
-        group_id: payload.groupId,
-        amount_cents: payload.amountCents,
-        currency: payload.currency || "GTQ",
-        status: payload.status || "paid",
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error("Error al verificar el pago con Recurrente.");
-    }
-
-    const result = await response.json();
-    return result;
+  async cancelGroupSubscription(groupId) {
+    return billingRequest("/api/subscriptions/cancel", { groupId });
   },
 };

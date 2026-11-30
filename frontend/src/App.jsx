@@ -7,6 +7,7 @@ import StartupState from "./components/StartupState.jsx";
 import NewPasswordScreen from "./components/NewPasswordScreen.jsx";
 import { matchCapacity } from "./matchday/matchdayModel.js";
 import AdBanner from "./components/AdBanner.jsx";
+import GroupBillingPanel from "./components/GroupBillingPanel.jsx";
 
 import PostMatchSurveyModal from "./components/PostMatchSurveyModal.jsx";
 import AuthScreen from "./pages/AuthScreen.jsx";
@@ -176,7 +177,15 @@ export default function App() {
   const [radarOutsiders, setRadarOutsiders] = useState([]);
   const [radarDemoApi, setRadarDemoApi] = useState(null);
   const [radarTab, setRadarTab] = useState("near");
-  const [groupsTab, setGroupsTab] = useState("groups");
+  // Return from Recurrente checkout (?billing=return|cancelled). Read once: the
+  // URL-sync effect rewrites the query string afterwards.
+  const [billingReturn] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const v = new URLSearchParams(window.location.search).get("billing");
+    return v === "return" || v === "cancelled" ? v : null;
+  });
+  const [groupsTab, setGroupsTab] = useState(billingReturn ? "billing" : "groups");
+  const [groupPlan, setGroupPlan] = useState(null);
   // Self-declared player styles (Player Builder); empty where the table does not exist yet.
   const [playerStyles, setPlayerStyles] = useState(new Map());
   const [stylesAvailable, setStylesAvailable] = useState(false);
@@ -395,6 +404,21 @@ export default function App() {
       { id: "fine-m3", group_id: GROUP, profile_id: pid(2), reason: "late_arrival", amount: 10, status: "forgiven", created_at: daysAgo(40) },
     ]);
   }
+
+  useEffect(() => {
+    let alive = true;
+    setGroupPlan(null);
+    if (activeGroupId && profile?.id) {
+      api.getGroupPlan(activeGroupId).then((p) => alive && setGroupPlan(p)).catch(() => {});
+    }
+    return () => {
+      alive = false;
+    };
+  }, [activeGroupId, profile?.id]);
+
+  useEffect(() => {
+    if (billingReturn && profile?.id) setPage("groups");
+  }, [billingReturn, profile?.id]);
 
   const activeMembership =
     memberships.find((m) => m.group_id === activeGroupId) || memberships[0] || null;
@@ -2580,6 +2604,9 @@ export default function App() {
           <GroupsPage key={groupsTab} initialTab={groupsTab} activeGroupId={activeGroupId} memberships={memberships}
             isAdmin={isAdmin} isSuperAdmin={isSuperAdmin} settings={settings} onUpdateSettings={updateSettings}
             radarSettings={isSuperAdmin && radarApi ? <RadarSettingsCard groupId={activeGroupId} radarApi={radarApi} /> : null}
+            billingPanel={isAdmin && activeGroupId ? (
+              <GroupBillingPanel groupId={activeGroupId} returnState={billingReturn} onPlanChange={setGroupPlan} />
+            ) : null}
             onCreateGroup={createGroup} onSwitchGroup={switchGroup}
             onUpdateDescription={async (desc) => {
               await api.updateGroupDescription(activeGroupId, desc);
@@ -2685,7 +2712,7 @@ export default function App() {
         </div>
       </footer>
 
-      <AdBanner sticky={true} />
+      <AdBanner sticky={true} adFree={Boolean(groupPlan?.ad_free)} />
       </div>
       </div>
 
