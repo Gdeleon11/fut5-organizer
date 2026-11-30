@@ -240,3 +240,16 @@ BEGIN
   ASSERT (r->>'duplicate')::boolean = false AND (r->>'period_months')::int = 1, 'old signature';
   RAISE NOTICE 'ok 15 7-arg compatibility';
 END $$;
+
+-- 16. A scheduled period change is not churn
+DO $$
+DECLARE m record; r jsonb;
+BEGIN
+  UPDATE public.group_subscriptions SET scheduled_period_months = 12, cancel_at_period_end = false, canceled_at = NULL
+   WHERE provider_subscription_id = 'su_lm';
+  r := public.sync_subscription_status('c0000000-0000-4000-8000-00000000000f', 'su_lm', 'active', true, NULL);
+  ASSERT (SELECT canceled_at FROM public.group_subscriptions WHERE provider_subscription_id = 'su_lm') IS NULL, 'not churn';
+  SELECT * INTO m FROM public.revenue_mrr WHERE environment = 'live';
+  ASSERT m.canceling_or_canceled = 0 AND m.scheduled_period_changes = 1, 'counters';
+  RAISE NOTICE 'ok 16 scheduled change is not churn';
+END $$;

@@ -207,6 +207,8 @@ BEGIN
      SET status = p_status,
          cancel_at_period_end = COALESCE(p_cancel_at_period_end, g.cancel_at_period_end),
          canceled_at = CASE
+           -- a scheduled period change also turns renewal off, but it is not churn
+           WHEN g.scheduled_period_months IS NOT NULL THEN g.canceled_at
            WHEN (p_status = 'canceled' OR COALESCE(p_cancel_at_period_end, false)) THEN COALESCE(g.canceled_at, now())
            WHEN p_status = 'active' AND NOT COALESCE(p_cancel_at_period_end, false) THEN NULL
            ELSE g.canceled_at END,
@@ -291,8 +293,10 @@ SELECT s.environment,
              FILTER (WHERE s.provider_subscription_id IS NOT NULL), 2)                            AS mrr_cents,
        round(sum(s.amount_cents::numeric / s.period_months)
              FILTER (WHERE s.provider_subscription_id IS NOT NULL AND NOT s.cancel_at_period_end), 2) AS committed_mrr_cents,
-       count(*) FILTER (WHERE s.cancel_at_period_end OR s.status = 'canceled')                     AS canceling_or_canceled,
-       count(*) FILTER (WHERE s.provider = 'courtesy')                                             AS courtesy_groups
+       count(*) FILTER (WHERE (s.cancel_at_period_end OR s.status = 'canceled')
+                          AND s.scheduled_period_months IS NULL)                                    AS canceling_or_canceled,
+       count(*) FILTER (WHERE s.provider = 'courtesy')                                             AS courtesy_groups,
+       count(*) FILTER (WHERE s.scheduled_period_months IS NOT NULL)                               AS scheduled_period_changes
   FROM public.group_subscriptions s
  WHERE s.status IN ('active', 'past_due', 'canceled') AND s.valid_until >= current_date
  GROUP BY s.environment
