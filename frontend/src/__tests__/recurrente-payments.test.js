@@ -8,7 +8,9 @@ import { describe, expect, it, beforeEach } from "vitest";
 import { createCheckoutHandler } from "../../../api/subscriptions/checkout.js";
 import { createWebhookHandler } from "../../../api/subscriptions/webhook.js";
 import { createCancelHandler } from "../../../api/subscriptions/cancel.js";
-import { _resetEnvCacheForTests, signSvixPayload, verifySvixSignature } from "../../../api/_lib/recurrente.js";
+import { createScheduleHandler } from "../../../api/subscriptions/schedule.js";
+import { PLANS, _resetEnvCacheForTests, signSvixPayload, verifySvixSignature } from "../../../api/_lib/recurrente.js";
+import { PRICES } from "../billing/pricing.js";
 
 const WHSEC = `whsec_${Buffer.from("test-signing-secret-32-bytes-long!").toString("base64")}`;
 const GROUP_A = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -153,14 +155,14 @@ async function call(handler, req) {
   return res;
 }
 
-async function createCheckout(fake, { token = "tok-admin-a", groupId = GROUP_A, planTier = "basic", method = "card", env = TEST_ENV, extra = {} } = {}) {
+async function createCheckout(fake, { token = "tok-admin-a", groupId = GROUP_A, planTier = "basic", periodMonths = 1, method = "card", env = TEST_ENV, extra = {} } = {}) {
   const handler = createCheckoutHandler({ fetchImpl: fake.fetchImpl, env });
-  return call(handler, { method: "POST", headers: { authorization: `Bearer ${token}`, host: "f5manager.lat" }, body: { groupId, planTier, method, ...extra } });
+  return call(handler, { method: "POST", headers: { authorization: `Bearer ${token}`, host: "f5manager.lat" }, body: { groupId, planTier, periodMonths, method, ...extra } });
 }
 
 /** Simulates the customer paying the hosted checkout in Recurrente. */
 function addIntent(fake, id, { checkoutId = "ch_1", subId = "su_1", amount = 1000, status = "succeeded", legacyId = null } = {}) {
-  fake.rec.intents.set(id, { id, legacy_id: legacyId, status, amount_in_cents: amount, currency: "GTQ", checkout: { id: checkoutId }, subscription: subId ? { id: subId } : null });
+  fake.rec.intents.set(id, { id, legacy_id: legacyId, status, amount_in_cents: amount, currency: "GTQ", checkout: { id: checkoutId }, subscription: subId ? { id: subId } : null, details: { fee: 245 } });
 }
 
 function payCheckout(fake, checkoutId, subId = "su_1") {
@@ -253,8 +255,106 @@ describe("POST /api/subscriptions/checkout", () => {
   });
   it("does not open a second card subscription for a group that already has one", async () => {
     const fake = createFake();
-    fake.db.subs.push({ id: "s1", group_id: GROUP_A, environment: "test", plan_tier: "basic", status: "active", valid_until: "2099-01-01", provider_subscription_id: "su_1", cancel_at_period_end: false });
+    fake.db.subs.push({ id: "s1", group_id: GROUP_A, environment: "test", plan_tier: "basic", status: "active", valid_until: "2099-01-01", provider: "recurrente", provider_subscription_id: "su_1", cancel_at_period_end: false });
     expect((await createCheckout(fake)).statusCode).toBe(409);
+    // even when the renewal was cancelled: paid days left → schedule, do not overlap
+    fake.db.subs[0].cancel_at_period_end = true;
+    const res = await createCheckout(fake, { periodMonths: 12 });
+    expect(res.statusCode).toBe(409);
+    expect(res.body.code).toBe("paid_subscription_active");
+  });
+});
+
+describe("Multi-period catalog (Revenue V1.1)", () => {
+  const expected = { basic: { 1: 1000, 3: 3000, 6: 5500, 12: 10000 }, plus: { 1: 5000, 3: 15000, 6: 27500, 12: 50000 } };
+  it("server catalog is the official price list and the UI copy matches it", () => {
+    for (const tier of ["basic", "plus"]) expect({ ...PLANS[tier].prices }).toEqual(expected[tier]);
+    expect(PRICES).toEqual(expected);
+  });
+  for (const [months, cents] of [[1, 1000], [3, 3000], [6, 5500], [12, 10000]]) {
+    it(`BASIC ${months}m → Q${cents / 100}, recurring every ${months} month(s)`, async () => {
+      const fake = createFake();
+      const res = await createCheckout(fake, { periodMonths: months, extra: { amountCents: 1, amount_in_cents: 1 } });
+      expect(res.statusCode).toBe(201);
+      expect(res.body).toMatchObject({ amountCents: cents, periodMonths: months });
+      const post = fake.rec.calls.find((c) => c.path === "/api/checkouts");
+      expect(post.body.items[0]).toMatchObject({ amount_in_cents: cents, billing_interval: "month", billing_interval_count: months, charge_type: "recurring" });
+      expect(post.body.metadata.period_months).toBe(String(months));
+      expect(fake.db.checkouts[0]).toMatchObject({ amount_cents: cents, period_months: months });
+    });
+  }
+  it("PLUS periods are priced on the server (TEST only)", async () => {
+    const fake = createFake();
+    const res = await createCheckout(fake, { planTier: "plus", periodMonths: 12 });
+    expect(res.body.amountCents).toBe(50000);
+  });
+  it("manipulated periods / prices are rejected before touching Recurrente", async () => {
+    const fake = createFake();
+    for (const periodMonths of [0, 2, 24, 12.5, "12; drop", null, undefined]) {
+      const r = await createCheckout(fake, { extra: { periodMonths } }); // undefined → field absent
+      expect(r.statusCode).toBe(400);
+    }
+    expect((await createCheckout(fake, { planTier: "gold", periodMonths: 1 })).statusCode).toBe(400);
+    expect(fake.rec.calls).toHaveLength(0);
+  });
+  it("a courtesy group can buy (courtesy is not paid time)", async () => {
+    const fake = createFake();
+    fake.db.subs.push({ id: "c1", group_id: GROUP_A, environment: "test", plan_tier: "basic", status: "active", valid_until: "2099-01-01", provider: "courtesy" });
+    expect((await createCheckout(fake, { periodMonths: 12 })).statusCode).toBe(201);
+  });
+  it("webhook rejects a checkout whose period metadata was altered", async () => {
+    const fake = createFake();
+    await createCheckout(fake, { periodMonths: 12 });
+    addIntent(fake, "in_1", { amount: 10000 });
+    payCheckout(fake, "ch_1");
+    fake.rec.intents.get("in_1").amount_in_cents = 10000;
+    fake.rec.checkouts.get("ch_1").metadata.period_months = "1";
+    const handler = createWebhookHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV });
+    const res = await call(handler, signedRequest({ event_type: "intent.succeeded", id: "in_1", amount_in_cents: 10000, currency: "GTQ" }));
+    expect(res.body.error).toBe("metadata_mismatch");
+  });
+  it("webhook records the provider fee and the period", async () => {
+    const fake = createFake();
+    await createCheckout(fake, { periodMonths: 6 });
+    payCheckout(fake, "ch_1");
+    fake.rec.intents.get("in_1").amount_in_cents = 5500;
+    const handler = createWebhookHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV });
+    const res = await call(handler, signedRequest({ event_type: "intent.succeeded", id: "in_1", amount_in_cents: 5500, currency: "GTQ" }));
+    expect(res.body).toMatchObject({ outcome: "payment_applied", periodMonths: 6 });
+    expect(fake.db.rpc.find((r) => r.fn === "apply_verified_payment").args).toMatchObject({ p_amount_cents: 5500, p_provider_fee_cents: 245 });
+  });
+});
+
+describe("POST /api/subscriptions/schedule (period change at end of paid period)", () => {
+  function withActiveSub() {
+    const fake = createFake();
+    fake.db.subs.push({ id: "s1", group_id: GROUP_A, environment: "test", plan_tier: "basic", status: "active", valid_until: "2026-12-29", period_months: 1, provider: "recurrente", provider_subscription_id: "su_1", cancel_at_period_end: false });
+    fake.rec.subscriptions.set("su_1", { id: "su_1", status: "active" });
+    return { fake, handler: createScheduleHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV }) };
+  }
+  const post = (handler, token, body) => call(handler, { method: "POST", headers: { authorization: `Bearer ${token}` }, body });
+  it("schedules annual from the end date: current renewal off, no new charge now", async () => {
+    const { fake, handler } = withActiveSub();
+    const res = await post(handler, "tok-admin-a", { groupId: GROUP_A, periodMonths: 12 });
+    expect(res.body).toMatchObject({ scheduledPeriodMonths: 12, effectiveDate: "2026-12-29", amountCents: 10000 });
+    expect(fake.rec.calls.find((c) => c.method === "PUT").body).toEqual({ cancel_at_period_end: true });
+    expect(fake.rec.calls.filter((c) => c.path === "/api/checkouts")).toHaveLength(0);
+    expect(fake.db.subs[0]).toMatchObject({ scheduled_period_months: 12, cancel_at_period_end: true });
+  });
+  it("choosing the current period undoes the change and resumes renewal", async () => {
+    const { fake, handler } = withActiveSub();
+    await post(handler, "tok-admin-a", { groupId: GROUP_A, periodMonths: 12 });
+    const res = await post(handler, "tok-admin-a", { groupId: GROUP_A, periodMonths: 1 });
+    expect(res.body).toMatchObject({ scheduledPeriodMonths: null, renews: true });
+    expect(fake.rec.calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([{ cancel_at_period_end: true }, { cancel_at_period_end: false }]);
+    expect(fake.db.subs[0]).toMatchObject({ scheduled_period_months: null, cancel_at_period_end: false });
+  });
+  it("players / other admins / invalid periods / groups without subscription are refused", async () => {
+    const { handler } = withActiveSub();
+    expect((await post(handler, "tok-player-a", { groupId: GROUP_A, periodMonths: 12 })).statusCode).toBe(403);
+    expect((await post(handler, "tok-admin-b", { groupId: GROUP_A, periodMonths: 12 })).statusCode).toBe(403);
+    expect((await post(handler, "tok-admin-a", { groupId: GROUP_A, periodMonths: 5 })).statusCode).toBe(400);
+    expect((await post(handler, "tok-admin-b", { groupId: GROUP_B, periodMonths: 12 })).statusCode).toBe(404);
   });
 });
 

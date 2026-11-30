@@ -235,6 +235,9 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId }) {
   if (meta.group_id !== local.group_id || meta.plan_tier !== local.plan_tier) {
     throw new WebhookReject(400, "metadata_mismatch");
   }
+  if (meta.period_months != null && Number(meta.period_months) !== Number(local.period_months ?? 1)) {
+    throw new WebhookReject(400, "metadata_mismatch");
+  }
   if (checkout.currency !== "GTQ" || Number(checkout.total_in_cents) !== Number(local.amount_cents)) {
     throw new WebhookReject(400, "amount_mismatch");
   }
@@ -260,8 +263,15 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId }) {
     p_currency: "GTQ",
     p_period_end: subscription?.current_period_end || null,
     p_event_id: svixId,
+    p_provider_fee_cents: Number.isInteger(intent.details?.fee) ? intent.details.fee : null,
   });
-  return { outcome: result?.duplicate ? "payment_already_applied" : "payment_applied", groupId: local.group_id, validUntil: result?.valid_until || null };
+  return {
+    outcome: result?.duplicate ? "payment_already_applied" : "payment_applied",
+    groupId: local.group_id,
+    periodMonths: local.period_months ?? 1,
+    validUntil: result?.valid_until || null,
+    renewal: Boolean(result?.is_renewal),
+  };
 }
 
 async function handleSubscriptionEvent({ payload, client, rest, cfg }) {

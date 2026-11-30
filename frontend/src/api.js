@@ -2610,7 +2610,7 @@ ficá tus permisos.");
   async listSubscriptionPayments(groupId) {
     const { data, error } = await requireSupabase()
       .from("subscription_payments")
-      .select("id, plan_tier, amount_cents, currency, payment_date, validity_period_end, payment_method, environment")
+      .select("id, plan_tier, amount_cents, currency, payment_date, validity_period_end, payment_method, environment, period_months, is_renewal")
       .eq("group_id", groupId)
       .order("recorded_at", { ascending: false })
       .limit(24);
@@ -2645,8 +2645,12 @@ ficá tus permisos.");
   // El navegador nunca ve llaves ni acredita pagos.
   // ---------------------------------------------------------------------------
 
-  async createSubscriptionCheckout({ groupId, planTier, method = "card" }) {
-    return billingRequest("/api/subscriptions/checkout", { groupId, planTier, method });
+  async createSubscriptionCheckout({ groupId, planTier, periodMonths, method = "card" }) {
+    return billingRequest("/api/subscriptions/checkout", { groupId, planTier, periodMonths, method });
+  },
+
+  async scheduleSubscriptionPeriod(groupId, periodMonths) {
+    return billingRequest("/api/subscriptions/schedule", { groupId, periodMonths });
   },
 
   async cancelGroupSubscription(groupId) {

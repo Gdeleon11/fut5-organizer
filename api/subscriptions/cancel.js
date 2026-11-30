@@ -54,9 +54,12 @@ export function createCancelHandler({ fetchImpl = globalThis.fetch, env = proces
       const client = createRecurrenteClient({ secretKey: cfg.secretKey, mode: cfg.mode, fetchImpl });
       await client.verifyEnvironment();
       await client.cancelSubscriptionAtPeriodEnd(sub.provider_subscription_id);
+      const now = new Date().toISOString();
       await rest.update("group_subscriptions", `id=eq.${sub.id}`, {
         cancel_at_period_end: true,
-        updated_at: new Date().toISOString(),
+        scheduled_period_months: null,
+        canceled_at: now,
+        updated_at: now,
       });
       return res.status(200).json({ ok: true, cancelAtPeriodEnd: true });
     } catch (err) {

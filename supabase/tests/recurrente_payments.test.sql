@@ -175,3 +175,68 @@ BEGIN
   ASSERT (SELECT count(*) FROM public.subscription_payments WHERE group_id = s.group_id) = 1;
   RAISE NOTICE 'ok 11 courtesy then paid';
 END $$;
+
+-- 12. Calendar arithmetic used for non-provider periods: end of month & leap years
+DO $$
+BEGIN
+  ASSERT ('2028-01-31'::date + make_interval(months => 1))::date = '2028-02-29', 'leap Feb';
+  ASSERT ('2027-01-31'::date + make_interval(months => 1))::date = '2027-02-28', 'non-leap Feb';
+  ASSERT ('2028-02-29'::date + make_interval(months => 12))::date = '2029-02-28', 'annual from Feb 29';
+  ASSERT ('2028-08-31'::date + make_interval(months => 6))::date = '2029-02-28', 'semester from Aug 31';
+  ASSERT ('2028-11-30'::date + make_interval(months => 3))::date = '2029-02-28', 'quarter from Nov 30';
+  ASSERT ('2027-12-31'::date + make_interval(months => 3))::date = '2028-03-31', 'quarter keeps day 31';
+  RAISE NOTICE 'ok 12 end-of-month & leap-year arithmetic';
+END $$;
+
+-- 13. Annual payment: fee, net, MRR ≠ cash, renewal flag, scheduled change cleared
+DO $$
+DECLARE s record; l record; m record;
+BEGIN
+  INSERT INTO public.groups (id, name) VALUES ('eeeeeeee-0000-4000-8000-000000000005', 'Anual');
+  INSERT INTO public.subscription_checkouts (id, group_id, plan_tier, method, amount_cents, environment, provider_checkout_id, period_months, created_by)
+  VALUES ('c0000000-0000-4000-8000-00000000000e', 'eeeeeeee-0000-4000-8000-000000000005', 'basic', 'card_recurring', 10000, 'test', 'ch_year', 12, '11111111-0000-4000-8000-000000000001');
+  PERFORM public.apply_verified_payment('c0000000-0000-4000-8000-00000000000e', 'in_y1', 'su_year', 10000, 'GTQ', '2027-12-01T04:00:00Z', 'my1', 595);
+  SELECT * INTO s FROM public.group_subscriptions WHERE group_id = 'eeeeeeee-0000-4000-8000-000000000005';
+  ASSERT s.period_months = 12 AND s.amount_cents = 10000 AND s.valid_until = '2027-11-30', 'annual row: ' || s.valid_until;
+  SELECT * INTO l FROM public.revenue_ledger WHERE provider_payment_id = 'in_y1';
+  ASSERT l.gross_cents = 10000 AND l.provider_fee_cents = 595 AND l.net_cents = 9405, 'net';
+  ASSERT l.mrr_contribution_cents = 833.33, 'mrr contribution ' || l.mrr_contribution_cents;
+  ASSERT l.is_renewal = false AND l.acquired_by = '11111111-0000-4000-8000-000000000001', 'acquisition';
+  UPDATE public.group_subscriptions SET scheduled_period_months = 12 WHERE id = s.id;
+  PERFORM public.apply_verified_payment('c0000000-0000-4000-8000-00000000000e', 'in_y2', 'su_year', 10000, 'GTQ', '2028-12-01T04:00:00Z', 'my2');
+  SELECT * INTO l FROM public.revenue_ledger WHERE provider_payment_id = 'in_y2';
+  ASSERT l.is_renewal = true AND l.provider_fee_cents IS NULL AND l.net_cents IS NULL, 'renewal, unknown fee';
+  ASSERT (SELECT scheduled_period_months FROM public.group_subscriptions WHERE id = s.id) IS NULL, 'schedule fulfilled';
+  RAISE NOTICE 'ok 13 annual: fee/net/MRR/renewal';
+END $$;
+
+-- 14. Normalized MRR: Q10 monthly + Q100 annual = Q18.33 MRR (not Q110)
+DO $$
+DECLARE m record;
+BEGIN
+  INSERT INTO public.groups (id, name) VALUES ('ffffffff-0000-4000-8000-000000000006', 'Mensual');
+  INSERT INTO public.subscription_checkouts (id, group_id, plan_tier, method, amount_cents, environment, provider_checkout_id, period_months)
+  VALUES ('c0000000-0000-4000-8000-00000000000f', 'ffffffff-0000-4000-8000-000000000006', 'basic', 'card_recurring', 1000, 'live', 'ch_m', 1),
+         ('c0000000-0000-4000-8000-000000000010', 'eeeeeeee-0000-4000-8000-000000000005', 'basic', 'card_recurring', 10000, 'live', 'ch_y_live', 12);
+  PERFORM public.apply_verified_payment('c0000000-0000-4000-8000-00000000000f', 'in_lm', 'su_lm', 1000, 'GTQ', now() + interval '30 days', 'l1', 245);
+  PERFORM public.apply_verified_payment('c0000000-0000-4000-8000-000000000010', 'in_ly', 'su_ly', 10000, 'GTQ', now() + interval '365 days', 'l2', 595);
+  SELECT * INTO m FROM public.revenue_mrr WHERE environment = 'live';
+  ASSERT m.paying_groups = 2 AND m.mrr_cents = 1833.33, 'mrr ' || m.mrr_cents;
+  UPDATE public.group_subscriptions SET cancel_at_period_end = true WHERE provider_subscription_id = 'su_lm';
+  SELECT * INTO m FROM public.revenue_mrr WHERE environment = 'live';
+  ASSERT m.committed_mrr_cents = 833.33 AND m.canceling_or_canceled = 1, 'committed mrr';
+  ASSERT (SELECT sum(gross_cents) FROM public.revenue_ledger WHERE environment = 'live') = 11000, 'cash collected 110';
+  RAISE NOTICE 'ok 14 MRR normalized vs cash';
+END $$;
+
+-- 15. Backward compatibility: 7-argument call (pre-V1.1 webhook) still works
+DO $$
+DECLARE r jsonb;
+BEGIN
+  INSERT INTO public.subscription_checkouts (id, group_id, plan_tier, method, amount_cents, environment, provider_checkout_id)
+  VALUES ('c0000000-0000-4000-8000-000000000011', 'ffffffff-0000-4000-8000-000000000006', 'basic', 'card_recurring', 1000, 'test', 'ch_old');
+  r := public.apply_verified_payment(p_checkout_id => 'c0000000-0000-4000-8000-000000000011', p_provider_payment_id => 'in_old',
+         p_provider_subscription_id => 'su_old', p_amount_cents => 1000, p_currency => 'GTQ', p_period_end => NULL, p_event_id => 'old');
+  ASSERT (r->>'duplicate')::boolean = false AND (r->>'period_months')::int = 1, 'old signature';
+  RAISE NOTICE 'ok 15 7-arg compatibility';
+END $$;

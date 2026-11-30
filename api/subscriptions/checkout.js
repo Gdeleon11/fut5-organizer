@@ -1,13 +1,17 @@
 /**
  * POST /api/subscriptions/checkout
- * Body: { groupId, planTier: "basic"|"plus", method?: "card"|"bank_transfer" }
+ * Body: { groupId, planTier: "basic"|"plus", periodMonths: 1|3|6|12, method?: "card"|"bank_transfer" }
  * Auth: Supabase access token of an active admin of the group.
  *
- * Creates a hosted Recurrente checkout. The amount comes from the server-side
- * catalog; nothing is credited here — only the verified webhook activates.
+ * Creates a hosted Recurrente checkout priced from the server catalog. Nothing
+ * is credited here — only the verified webhook activates.
+ *
+ * One subscription per group: while a group has PAID time left on a card
+ * subscription, a new checkout is refused (it would overlap and waste paid
+ * days); a period change is scheduled with /api/subscriptions/schedule instead.
  */
 import {
-  PLANS,
+  PERIOD_LABELS,
   PLUS_LIVE_ENABLED,
   UUID_RE,
   RecurrenteConfigError,
@@ -17,6 +21,7 @@ import {
   createServiceRest,
   isActiveGroupAdmin,
   parseJson,
+  priceFor,
   readRecurrenteConfig,
   returnOrigin,
   supabaseConfig,
@@ -35,8 +40,8 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
     const planTier = typeof body.planTier === "string" ? body.planTier.trim().toLowerCase() : "";
     const method = body.method === "bank_transfer" ? "bank_transfer" : "card";
     if (!UUID_RE.test(groupId)) return res.status(400).json({ error: "groupId inválido." });
-    const plan = PLANS[planTier];
-    if (!plan) return res.status(400).json({ error: "Plan inválido." });
+    const price = priceFor(planTier, body.periodMonths);
+    if (!price) return res.status(400).json({ error: "Plan o período inválido." });
 
     const accessToken = bearerToken(req);
     if (!accessToken) return res.status(401).json({ error: "Autenticación requerida." });
@@ -53,7 +58,7 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
     if (!billingAllowedForGroup(env, cfg.mode, groupId)) {
       return res.status(403).json({ error: "Los planes todavía no están disponibles para este grupo." });
     }
-    if (plan.tier === "plus" && cfg.mode === "live" && !PLUS_LIVE_ENABLED) {
+    if (price.tier === "plus" && cfg.mode === "live" && !PLUS_LIVE_ENABLED) {
       return res.status(403).json({ error: "El plan PLUS aún no está disponible." });
     }
     if (method === "bank_transfer" && cfg.mode === "test") {
@@ -73,21 +78,21 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
         return res.status(403).json({ error: "Solo un administrador del grupo puede suscribirlo." });
       }
 
-      // One live card subscription per group & environment.
       const current = await rest.select(
         "group_subscriptions",
-        `select=id,plan_tier,status,valid_until,provider_subscription_id,cancel_at_period_end&group_id=eq.${groupId}&environment=eq.${cfg.mode}&limit=1`,
+        `select=id,plan_tier,status,valid_until,provider,provider_subscription_id,cancel_at_period_end&group_id=eq.${groupId}&environment=eq.${cfg.mode}&limit=1`,
       );
       const sub = Array.isArray(current) ? current[0] : null;
-      if (
-        method === "card" &&
-        sub?.provider_subscription_id &&
-        ["active", "past_due"].includes(sub.status) &&
-        !sub.cancel_at_period_end
-      ) {
-        return res.status(409).json({ error: "Este grupo ya tiene una suscripción con tarjeta activa." });
+      const paidTimeLeft =
+        sub && sub.provider === "recurrente" && ["active", "past_due", "canceled"].includes(sub.status) && sub.valid_until >= today();
+      if (paidTimeLeft && sub.provider_subscription_id) {
+        return res.status(409).json({
+          error: `Este grupo ya tiene un plan pagado vigente hasta ${sub.valid_until}. Programá el cambio de período para esa fecha.`,
+          code: "paid_subscription_active",
+          validUntil: sub.valid_until,
+        });
       }
-      if (sub && sub.plan_tier !== plan.tier && ["active", "past_due"].includes(sub.status) && sub.valid_until >= today()) {
+      if (paidTimeLeft && sub.plan_tier !== price.tier) {
         return res.status(409).json({ error: "Cambiar de plan requiere esperar al vencimiento del plan actual." });
       }
 
@@ -99,25 +104,37 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
 
       const [row] = await rest.insert("subscription_checkouts", {
         group_id: groupId,
-        plan_tier: plan.tier,
+        plan_tier: price.tier,
         method: method === "card" ? "card_recurring" : "bank_transfer",
-        amount_cents: plan.amountCents,
-        currency: plan.currency,
+        amount_cents: price.amountCents,
+        currency: price.currency,
+        period_months: price.periodMonths,
         environment: cfg.mode,
         created_by: user.id,
         status: "pending",
       });
 
-      const metadata = { f5_checkout_id: row.id, group_id: groupId, plan_tier: plan.tier, environment: cfg.mode };
+      const metadata = {
+        f5_checkout_id: row.id,
+        group_id: groupId,
+        plan_tier: price.tier,
+        period_months: String(price.periodMonths),
+        environment: cfg.mode,
+      };
       const item = {
-        name: `F5 Manager ${plan.label} — ${groupName}`.slice(0, 120),
-        amount_in_cents: plan.amountCents,
-        currency: plan.currency,
+        name: `F5 Manager ${price.label} ${PERIOD_LABELS[price.periodMonths]} — ${groupName}`.slice(0, 120),
+        amount_in_cents: price.amountCents,
+        currency: price.currency,
         quantity: 1,
         metadata,
         tax_category: "service",
         ...(method === "card"
-          ? { charge_type: "recurring", billing_interval: "month", billing_interval_count: 1, payment_method_types: ["card"] }
+          ? {
+              charge_type: "recurring",
+              billing_interval: "month",
+              billing_interval_count: price.periodMonths,
+              payment_method_types: ["card"],
+            }
           : { charge_type: "one_time", payment_method_types: ["bank_transfer"] }),
       };
       const origin = returnOrigin(req);
@@ -134,7 +151,14 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
       if (!checkout?.id || !checkout?.checkout_url) throw new Error("Respuesta de checkout incompleta.");
 
       await rest.update("subscription_checkouts", `id=eq.${row.id}`, { provider_checkout_id: checkout.id });
-      return res.status(201).json({ checkoutUrl: checkout.checkout_url, checkoutId: row.id, environment: cfg.mode });
+      return res.status(201).json({
+        checkoutUrl: checkout.checkout_url,
+        checkoutId: row.id,
+        environment: cfg.mode,
+        planTier: price.tier,
+        periodMonths: price.periodMonths,
+        amountCents: price.amountCents,
+      });
     } catch (err) {
       if (err instanceof RecurrenteConfigError) return res.status(err.status).json({ error: err.message });
       return res.status(502).json({ error: "No se pudo crear el checkout en Recurrente." });

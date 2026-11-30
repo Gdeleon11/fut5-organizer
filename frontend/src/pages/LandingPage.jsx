@@ -3,6 +3,32 @@ import PublicHeader from "../components/PublicHeader.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
 import AdBanner from "../components/AdBanner.jsx";
 import { track } from "../analytics.js";
+import { PERIODS, PERIOD_LABELS, formatQ, quote } from "../billing/pricing.js";
+
+/** Total for the selected period, monthly equivalent, renewal and real savings. */
+function PlanPrice({ plan, months }) {
+  const big = { fontSize: "2rem", fontWeight: "900", color: "var(--text, #ffffff)" };
+  const small = { color: "var(--text-muted, #cbd5e1)", fontSize: "0.85rem", lineHeight: 1.5 };
+  if (!plan.tier) return <div style={{ ...big, marginBottom: "0.5rem" }}>{plan.price}</div>;
+  const q = quote(plan.tier, months);
+  return (
+    <div style={{ marginBottom: "0.75rem" }} data-testid={`landing-price-${plan.tier}`}>
+      {q.tagline && !plan.soon && (
+        <div style={{ display: "inline-block", background: "#10b981", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: "0.75rem", fontWeight: 800, marginBottom: 6 }}>
+          {q.tagline}
+        </div>
+      )}
+      <div style={big}>
+        {formatQ(q.total)} <span style={{ fontSize: "1rem", fontWeight: 700 }}>/ {q.months === 1 ? "mes" : `${q.months} meses`}</span>
+      </div>
+      {q.months > 1 && <div style={small}>Equivale a {formatQ(q.monthlyEquivalent)}/mes</div>}
+      <div style={small}>Se renueva {q.renewal}. Cancelás la renovación cuando quieras.</div>
+      {q.savings > 0 && <div style={{ ...small, fontWeight: 800 }}>Ahorrás {formatQ(q.savings)} ({q.savingsPct}%) frente al pago mensual</div>}
+      {q.months > 1 && q.savings === 0 && <div style={small}>Mismo precio que pagar mes a mes</div>}
+      {plan.soon && <div style={{ ...small, fontWeight: 800 }}>Próximamente — todavía no está a la venta</div>}
+    </div>
+  );
+}
 
 /**
  * F5 Manager — Landing comercial (Revenue V1).
@@ -16,6 +42,7 @@ import { track } from "../analytics.js";
  */
 export default function LandingPage({ onLogin, onNavigate }) {
   const [activeFaq, setActiveFaq] = useState(null);
+  const [pricePeriod, setPricePeriod] = useState(1);
 
   const pains = [
     {
@@ -69,15 +96,15 @@ export default function LandingPage({ onLogin, onNavigate }) {
   const faqs = [
     {
       q: "¿Es gratis?",
-      a: "Sí. Los jugadores participan gratis en cualquier grupo. Los organizadores pagan una suscripción mensual: Q10 (Básico) o Q50 (Plus) por grupo.",
+      a: "Sí. Los jugadores participan gratis en cualquier grupo, siempre. El organizador paga BASIC por grupo: Q10 mensual, Q30 trimestral, Q55 semestral o Q100 anual.",
     },
     {
       q: "¿Qué incluye el plan Básico?",
-      a: "Q10/mes. Incluye creación ilimitada de partidos, convocatorias, confirmaciones de asistencia, generación de equipos equilibrados y control de cuotas básico. Incluye publicidad en la vista del organizador.",
+      a: "Desde Q10/mes (o Q100 al año: paga 10 meses, disfruta 12). Incluye creación ilimitada de partidos, convocatorias, confirmaciones de asistencia, generación de equipos equilibrados y control de cuotas básico. Incluye publicidad en la vista del organizador. Podés cancelar la renovación cuando quieras; el plan sigue vigente hasta el final del período pagado.",
     },
     {
-      q: "¿Qué incluye el plan Plus?",
-      a: "Q50/mes. Todo lo del plan Básico, más: estadísticas avanzadas de jugadores y equipos, sin publicidad en las páginas de tu grupo, y soporte prioritario.",
+      q: "¿Qué es el plan Plus?",
+      a: "Próximamente. Será todo lo del plan Básico y sin publicidad dentro de tu grupo, desde Q50/mes. Todavía no está a la venta.",
     },
     {
       q: "¿Tengo que instalar una aplicación?",
@@ -110,8 +137,8 @@ export default function LandingPage({ onLogin, onNavigate }) {
       ],
     },
     {
-      name: "Organizador",
-      price: "Q10 / mes",
+      name: "Organizador BASIC",
+      tier: "basic",
       description: "Organiza tu propia chamusca con todas las herramientas de administración.",
       features: [
         "Crea y gestiona tu propio grupo",
@@ -120,19 +147,18 @@ export default function LandingPage({ onLogin, onNavigate }) {
         "Control de cuotas y caja básica",
         "Publicidad en la vista del organizador",
       ],
+      cta: "Empezar con BASIC",
     },
     {
-      name: "Organizador Plus",
-      price: "Q50 / mes",
-      description: "Todo lo del plan Organizador, más estadísticas avanzadas y sin publicidad en tu grupo.",
-      features: [
-        "Todo lo del plan Organizador",
-        "Estadísticas avanzadas de jugadores y equipos",
-        "Sin publicidad en tu grupo",
-        "Soporte prioritario",
-      ],
+      name: "Organizador PLUS",
+      tier: "plus",
+      soon: true,
+      description: "Próximamente: todo lo de BASIC y sin publicidad dentro de tu grupo.",
+      features: ["Todo lo del plan BASIC", "Sin publicidad en tu grupo (en preparación)"],
+      cta: "Próximamente",
     },
   ];
+  plans[0].cta = "Crear cuenta gratis";
 
   useEffect(() => {
     track("landing_view", { page: "/" }, { dedupe: "session" });
@@ -256,7 +282,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
             lineHeight: "1.6",
           }}
         >
-          Jugadores: gratis. Organizadores: Q10/mes (Básico) o Q50/mes (Plus). Cada jugador confirma por su cuenta.
+          Jugadores: gratis. Organizadores BASIC: desde Q10/mes o Q100 al año (paga 10 meses, disfruta 12). Cada jugador confirma por su cuenta.
         </p>
 
         {/* Tres dolores */}
@@ -327,6 +353,29 @@ export default function LandingPage({ onLogin, onNavigate }) {
               Elige el plan que mejor se adapte a tu grupo. Los jugadores siempre participan gratis.
             </p>
           </div>
+          <div role="radiogroup" aria-label="Período de facturación" style={{ display: "flex", justifyContent: "center", gap: 8, flexWrap: "wrap", marginBottom: "2rem" }}>
+            {PERIODS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={pricePeriod === m}
+                data-testid={`landing-period-${m}`}
+                onClick={() => setPricePeriod(m)}
+                style={{
+                  padding: "0.5rem 1rem",
+                  borderRadius: 999,
+                  fontWeight: 800,
+                  cursor: "pointer",
+                  border: "1px solid var(--border, rgba(255, 255, 255, 0.2))",
+                  background: pricePeriod === m ? "#10b981" : "transparent",
+                  color: "var(--text, #ffffff)",
+                }}
+              >
+                {PERIOD_LABELS[m]}
+              </button>
+            ))}
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "2rem" }}>
             {plans.map((plan) => (
               <div key={plan.name} style={{
@@ -338,9 +387,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
                 flexDirection: "column",
               }}>
                 <h3 style={{ fontSize: "1.2rem", fontWeight: "800", marginBottom: "0.5rem", color: "var(--text, #ffffff)" }}>{plan.name}</h3>
-                <div style={{ fontSize: "2rem", fontWeight: "900", color: "var(--text, #ffffff)", marginBottom: "0.5rem" }}>
-                  {plan.price}
-                </div>
+                <PlanPrice plan={plan} months={pricePeriod} />
                 <p style={{ color: "var(--text-muted, #cbd5e1)", lineHeight: "1.6", fontSize: "0.95rem", marginBottom: "1rem" }}>{plan.description}</p>
                 <ul style={{ listStyle: "none", padding: 0, margin: 0, marginBottom: "1rem" }}>
                   {plan.features.map((f, i) => (
@@ -351,12 +398,14 @@ export default function LandingPage({ onLogin, onNavigate }) {
                 </ul>
                 <button
                   type="button"
-                  onClick={handleSignup}
+                  onClick={plan.soon ? undefined : handleSignup}
+                  disabled={plan.soon}
                   style={{
+                    marginTop: "auto",
                     width: "100%",
                     padding: "0.85rem",
                     borderRadius: "8px",
-                    background: "linear-gradient(135deg, #10b981, #059669)",
+                    background: plan.soon ? "transparent" : "linear-gradient(135deg, #10b981, #059669)",
                     color: "#ffffff",
                     fontWeight: "800",
                     fontSize: "1rem",

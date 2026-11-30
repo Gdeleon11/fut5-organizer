@@ -12,5 +12,7 @@ $Q -f supabase/tests/_supabase_stub.sql >/dev/null
 $Q -f supabase/migrations/20261129000001_subscriptions_v1.sql >/dev/null
 $Q -f supabase/migrations/20261130000000_recurrente_payments.sql >/dev/null
 $Q -f supabase/migrations/20261130000000_recurrente_payments.sql >/dev/null # idempotent re-run
+$Q -f supabase/migrations/20261201000000_revenue_multiperiod.sql >/dev/null
+$Q -f supabase/migrations/20261201000000_revenue_multiperiod.sql >/dev/null # idempotent re-run
 $P -f supabase/tests/recurrente_payments.test.sql
 echo "SQL revenue tests: OK"

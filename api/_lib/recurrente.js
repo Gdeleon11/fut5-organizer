@@ -15,11 +15,25 @@ import crypto from "node:crypto";
 
 export const RECURRENTE_API_BASE = "https://app.recurrente.com/api";
 
-/** Server-side price catalog. The client never sends an amount. */
+/**
+ * Server-side price catalog (GTQ cents, per group). The client only sends
+ * planTier + periodMonths; amounts are never accepted from the browser.
+ * No extra discounts: these totals are the whole offer.
+ */
+export const PERIODS = Object.freeze([1, 3, 6, 12]);
+export const PERIOD_LABELS = Object.freeze({ 1: "Mensual", 3: "Trimestral", 6: "Semestral", 12: "Anual" });
 export const PLANS = Object.freeze({
-  basic: Object.freeze({ tier: "basic", label: "BASIC", amountCents: 1000, currency: "GTQ" }),
-  plus: Object.freeze({ tier: "plus", label: "PLUS", amountCents: 5000, currency: "GTQ" }),
+  basic: Object.freeze({ tier: "basic", label: "BASIC", currency: "GTQ", prices: Object.freeze({ 1: 1000, 3: 3000, 6: 5500, 12: 10000 }) }),
+  plus: Object.freeze({ tier: "plus", label: "PLUS", currency: "GTQ", prices: Object.freeze({ 1: 5000, 3: 15000, 6: 27500, 12: 50000 }) }),
 });
+
+/** Returns { tier, label, currency, periodMonths, amountCents } or null. */
+export function priceFor(planTier, periodMonths) {
+  const plan = PLANS[planTier];
+  const months = Number(periodMonths);
+  if (!plan || !PERIODS.includes(months) || !Number.isInteger(months)) return null;
+  return { tier: plan.tier, label: plan.label, currency: plan.currency, periodMonths: months, amountCents: plan.prices[months] };
+}
 
 /**
  * PLUS is not sold commercially (LIVE) until its ad-free benefit is verified

@@ -1,28 +1,65 @@
 /**
- * F5 Manager — Plan del grupo (Revenue V1, Recurrente).
+ * F5 Manager — Plan del grupo (Revenue V1.1, Recurrente).
  *
  * Solo para administradores del grupo. Jugadores nunca pagan.
  * El retorno desde Recurrente NO acredita nada: solo consulta el estado que
  * el webhook verificado escribió en la base de datos.
+ * Ningún período queda preseleccionado: el admin elige y ve el total antes de pagar.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { PERIODS, PERIOD_LABELS, addMonths, formatQ, quote } from "../billing/pricing.js";
 
 const PLUS_PREVIEW = import.meta.env.VITE_BILLING_PLUS_PREVIEW === "true";
-
-const PLANS = [
-  { id: "basic", name: "Organizador BASIC", price: "Q10 / mes", perks: ["Todas las herramientas del organizador", "Jugadores invitados gratis"] },
-  { id: "plus", name: "Organizador PLUS", price: "Q50 / mes", perks: ["Todo lo de BASIC", "Sin anuncios dentro de tu grupo"] },
-];
 
 const box = { border: "1px solid var(--border, rgba(255,255,255,.12))", borderRadius: 14, padding: "1rem", background: "var(--surface-1, transparent)" };
 const btn = { padding: ".65rem .9rem", borderRadius: 10, fontWeight: 800, cursor: "pointer", border: "1px solid var(--border, rgba(255,255,255,.2))", background: "transparent", color: "inherit" };
 const primary = { ...btn, border: "none", background: "var(--primary, #10b981)", color: "#fff" };
+const muted = { fontSize: ".85rem", opacity: 0.8 };
 
 function formatDate(value) {
   if (!value) return "";
-  const [y, m, d] = String(value).slice(0, 10).split("-");
-  return `${d}/${m}/${y}`;
+  const d = value instanceof Date ? value : new Date(String(value).length <= 10 ? `${value}T12:00:00` : value);
+  return d.toLocaleDateString("es-GT", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+const CANCEL_TERMS =
+  "Podés cancelar la renovación cuando quieras desde esta pestaña. El plan sigue vigente hasta el final del período pagado; no hay reembolsos por períodos parciales.";
+
+function PeriodOption({ q, selected, onSelect }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      data-testid={`period-${q.months}`}
+      onClick={() => onSelect(q.months)}
+      style={{ ...box, textAlign: "left", cursor: "pointer", color: "inherit", borderColor: selected ? "var(--primary, #10b981)" : undefined, position: "relative" }}
+    >
+      {q.tagline && (
+        <span style={{ position: "absolute", top: -10, right: 10, background: "var(--primary, #10b981)", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: ".75rem", fontWeight: 800 }}>
+          {q.tagline}
+        </span>
+      )}
+      <strong>{q.label}</strong>
+      <div style={{ fontSize: "1.4rem", fontWeight: 900 }}>{formatQ(q.total)}</div>
+      <div style={muted}>{q.months > 1 ? `equivale a ${formatQ(q.monthlyEquivalent)}/mes` : "por mes"}</div>
+      <div style={muted}>Se renueva {q.renewal}</div>
+      <div style={{ ...muted, fontWeight: 700 }}>
+        {q.savings > 0 ? `Ahorrás ${formatQ(q.savings)} (${q.savingsPct}%) vs. mensual` : q.months > 1 ? "Mismo precio que mensual" : ""}
+      </div>
+    </button>
+  );
+}
+
+function PeriodPicker({ tier, value, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Período de facturación" style={{ display: "grid", gap: ".75rem", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", marginTop: 12 }}>
+      {PERIODS.map((m) => (
+        <PeriodOption key={m} q={quote(tier, m)} selected={value === m} onSelect={onChange} />
+      ))}
+    </div>
+  );
 }
 
 export default function GroupBillingPanel({ groupId, returnState = null, onPlanChange }) {
@@ -31,6 +68,9 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [period, setPeriod] = useState(null);
+  const [changeTo, setChangeTo] = useState(null);
   const [verifying, setVerifying] = useState(returnState === "return");
   const pollRef = useRef(null);
 
@@ -51,14 +91,13 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
     };
   }, [refresh]);
 
-  // After returning from Recurrente, poll the server-verified state (max ~60 s).
   useEffect(() => {
     if (returnState !== "return") return undefined;
     let tries = 0;
     pollRef.current = setInterval(async () => {
       tries += 1;
       const p = await refresh();
-      if (p || tries >= 20) {
+      if ((p && !p.courtesy) || tries >= 20) {
         clearInterval(pollRef.current);
         setVerifying(false);
       }
@@ -66,11 +105,12 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
     return () => clearInterval(pollRef.current);
   }, [returnState, refresh]);
 
-  async function startCheckout(planTier, method) {
+  async function startCheckout(method) {
+    if (!period) return;
     setError("");
-    setBusy(`${planTier}:${method}`);
+    setBusy(method);
     try {
-      const { checkoutUrl } = await api.createSubscriptionCheckout({ groupId, planTier, method });
+      const { checkoutUrl } = await api.createSubscriptionCheckout({ groupId, planTier: "basic", periodMonths: period, method });
       window.location.assign(checkoutUrl);
     } catch (err) {
       setError(err.message);
@@ -79,7 +119,7 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
   }
 
   async function cancelRenewal() {
-    if (!window.confirm("¿Cancelar la renovación? El plan sigue activo hasta su vencimiento.")) return;
+    if (!window.confirm("¿Cancelar la renovación? El plan sigue activo hasta el final del período pagado.")) return;
     setError("");
     setBusy("cancel");
     try {
@@ -92,74 +132,130 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
     }
   }
 
+  async function schedule(months) {
+    setError("");
+    setNotice("");
+    setBusy("schedule");
+    try {
+      const r = await api.scheduleSubscriptionPeriod(groupId, months);
+      setNotice(
+        r.scheduledPeriodMonths
+          ? `Cambio programado: desde el ${formatDate(r.effectiveDate)} podrás pagar el período ${PERIOD_LABELS[r.scheduledPeriodMonths]} (${formatQ(r.amountCents)}). La renovación actual no se cobrará.`
+          : "Se reactivó la renovación de tu período actual.",
+      );
+      setChangeTo(null);
+      await refresh();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
   if (loading) return <div style={box}>Cargando plan…</div>;
+
+  const paid = plan && !plan.courtesy;
+  const q = period ? quote("basic", period) : null;
 
   return (
     <div style={{ display: "grid", gap: "1rem" }} data-testid="group-billing">
-      {verifying && !plan && (
+      {verifying && !paid && (
         <div role="status" style={box}>Verificando el pago con Recurrente… el plan se activa solo cuando Recurrente lo confirma.</div>
       )}
-      {returnState === "return" && !verifying && !plan && (
+      {returnState === "return" && !verifying && !paid && (
         <div role="status" style={box}>Todavía no recibimos la confirmación del pago. Si pagaste, el plan se activará en cuanto Recurrente la envíe.</div>
       )}
-      {returnState === "cancelled" && !plan && <div role="status" style={box}>Pago cancelado. No se realizó ningún cobro.</div>}
+      {returnState === "cancelled" && !paid && <div role="status" style={box}>Pago cancelado. No se realizó ningún cobro.</div>}
       {error && <div role="alert" style={{ ...box, borderColor: "#ef4444", color: "#fca5a5" }}>{error}</div>}
+      {notice && <div role="status" style={{ ...box, borderColor: "var(--primary, #10b981)" }}>{notice}</div>}
 
-      {plan ? (
+      {paid ? (
         <div style={box} data-testid="group-plan-active">
-          <strong>Plan {plan.plan_tier === "plus" ? "PLUS" : "BASIC"} activo</strong>
-          {plan.environment === "test" && <span style={{ marginLeft: 8, fontSize: ".8rem", opacity: 0.8 }}>(Sandbox TEST)</span>}
-          <div style={{ marginTop: 6, opacity: 0.85 }}>
-            {plan.status === "past_due" && "Pago pendiente — Recurrente está reintentando el cobro. "}
-            {plan.cancel_at_period_end || plan.status === "canceled"
-              ? `Vigente hasta el ${formatDate(plan.valid_until)} (sin renovación).`
-              : `${plan.recurring ? "Se renueva" : "Vigente hasta"} el ${formatDate(plan.valid_until)}.`}
-          </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-            {plan.recurring && !plan.cancel_at_period_end && plan.status !== "canceled" && (
-              <button type="button" style={btn} disabled={Boolean(busy)} onClick={cancelRenewal}>
-                {busy === "cancel" ? "Cancelando…" : "Cancelar renovación"}
-              </button>
-            )}
-            {!plan.recurring && (
-              <button type="button" style={btn} disabled={Boolean(busy)} onClick={() => startCheckout(plan.plan_tier, "bank_transfer")}>
-                Renovar 1 mes por transferencia
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: "grid", gap: "1rem", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
-          {PLANS.map((p) => {
-            const locked = p.id === "plus" && !PLUS_PREVIEW;
-            return (
-              <div key={p.id} style={box} data-testid={`plan-${p.id}`}>
-                <strong>{p.name}</strong>
-                <div style={{ fontSize: "1.5rem", fontWeight: 900, margin: "4px 0" }}>{p.price}</div>
-                <ul style={{ margin: "0 0 12px", paddingLeft: 18, opacity: 0.85 }}>
-                  {p.perks.map((perk) => <li key={perk}>{perk}</li>)}
-                </ul>
-                {locked ? (
-                  <button type="button" style={btn} disabled>Próximamente</button>
-                ) : (
-                  <div style={{ display: "grid", gap: 8 }}>
-                    <button type="button" style={primary} disabled={Boolean(busy)} onClick={() => startCheckout(p.id, "card")}>
-                      {busy === `${p.id}:card` ? "Abriendo Recurrente…" : "Pagar con tarjeta (mensual)"}
-                    </button>
-                    <button type="button" style={btn} disabled={Boolean(busy)} onClick={() => startCheckout(p.id, "bank_transfer")}>
-                      Pagar 1 mes por transferencia
-                    </button>
-                  </div>
+          <strong>
+            Plan {plan.plan_tier === "plus" ? "PLUS" : "BASIC"} {PERIOD_LABELS[plan.period_months || 1]} activo
+          </strong>
+          {plan.environment === "test" && <span style={{ marginLeft: 8, ...muted }}>(Sandbox TEST)</span>}
+          <div style={{ marginTop: 6 }}>Vigente hasta el {formatDate(plan.valid_until)}.</div>
+          {plan.status === "past_due" && <div style={muted}>Pago pendiente: Recurrente está reintentando el cobro.</div>}
+          {plan.next_charge_cents && plan.next_charge_at ? (
+            <div data-testid="next-charge">
+              Próximo cobro: <b>{formatQ(plan.next_charge_cents)}</b> el {formatDate(plan.next_charge_at)} (se renueva {quote("basic", plan.period_months || 1)?.renewal}).
+            </div>
+          ) : (
+            <div style={muted}>Sin renovación automática: no habrá más cobros.</div>
+          )}
+          {plan.scheduled_period_months && (
+            <div data-testid="scheduled-change" style={{ marginTop: 6 }}>
+              Cambio programado a <b>{PERIOD_LABELS[plan.scheduled_period_months]}</b> ({formatQ(quote("basic", plan.scheduled_period_months).total)}) desde el{" "}
+              {formatDate(plan.valid_until)}. Ese día te pediremos el pago; no se cobrará la renovación actual.
+            </div>
+          )}
+          <p style={{ ...muted, marginBottom: 0 }}>{CANCEL_TERMS}</p>
+
+          {plan.recurring && ["active", "past_due"].includes(plan.status) && (
+            <div style={{ marginTop: 12 }}>
+              <strong>Cambiar período al finalizar el actual</strong>
+              <PeriodPicker tier="basic" value={changeTo} onChange={setChangeTo} />
+              <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+                {changeTo && (
+                  <button type="button" style={primary} disabled={Boolean(busy)} onClick={() => schedule(changeTo)}>
+                    {changeTo === (plan.period_months || 1)
+                      ? "Mantener mi período actual"
+                      : `Programar ${PERIOD_LABELS[changeTo]} (${formatQ(quote("basic", changeTo).total)}) desde el ${formatDate(plan.valid_until)}`}
+                  </button>
+                )}
+                {!plan.cancel_at_period_end && (
+                  <button type="button" style={btn} disabled={Boolean(busy)} onClick={cancelRenewal}>
+                    {busy === "cancel" ? "Cancelando…" : "Cancelar renovación"}
+                  </button>
                 )}
               </div>
-            );
-          })}
+            </div>
+          )}
         </div>
+      ) : (
+        <>
+          {plan?.courtesy && (
+            <div role="status" style={box} data-testid="courtesy">
+              Tu grupo tiene <b>cortesía BASIC</b> hasta el {formatDate(plan.valid_until)}. Si contratás ahora, el período pagado empieza hoy.
+            </div>
+          )}
+          <div style={box} data-testid="plan-basic">
+            <strong>Organizador BASIC</strong>
+            <div style={muted}>Todas las herramientas del organizador. Los jugadores participan gratis.</div>
+            <PeriodPicker tier="basic" value={period} onChange={setPeriod} />
+            {q ? (
+              <div data-testid="checkout-summary" style={{ marginTop: 12 }}>
+                <div>
+                  Pagás hoy <b>{formatQ(q.total)}</b> por {q.months === 1 ? "1 mes" : `${q.months} meses`}
+                  {q.months > 1 ? ` (equivale a ${formatQ(q.monthlyEquivalent)}/mes)` : ""}.
+                </div>
+                <div>
+                  Se renueva automáticamente {q.renewal} por <b>{formatQ(q.total)}</b>; próximo cobro aprox. el {formatDate(addMonths(new Date(), q.months))}.
+                </div>
+                <p style={{ ...muted, margin: "6px 0 10px" }}>{CANCEL_TERMS}</p>
+                <div style={{ display: "grid", gap: 8 }}>
+                  <button type="button" style={primary} disabled={Boolean(busy)} onClick={() => startCheckout("card")}>
+                    {busy === "card" ? "Abriendo Recurrente…" : `Pagar ${formatQ(q.total)} con tarjeta`}
+                  </button>
+                  <button type="button" style={btn} disabled={Boolean(busy)} onClick={() => startCheckout("bank_transfer")}>
+                    Pagar {formatQ(q.total)} por transferencia (sin renovación automática)
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <p style={{ ...muted, marginBottom: 0 }}>Elegí un período para ver el total y las condiciones.</p>
+            )}
+          </div>
+          <div style={{ ...box, opacity: PLUS_PREVIEW ? 1 : 0.75 }} data-testid="plan-plus">
+            <strong>Organizador PLUS</strong> <span style={muted}>— Próximamente</span>
+            <div style={muted}>Pensado para grupos que quieren su espacio sin anuncios. Desde {formatQ(quote("plus", 1).total)}/mes.</div>
+          </div>
+        </>
       )}
 
-      <p style={{ fontSize: ".85rem", opacity: 0.75, margin: 0 }}>
-        El pago se procesa en Recurrente; F5 Manager no guarda datos de tarjeta. Los jugadores participan gratis.
-        Sin plan, tu grupo conserva todas sus funciones actuales.
+      <p style={{ ...muted, margin: 0 }}>
+        El pago se procesa en Recurrente; F5 Manager no guarda datos de tarjeta. Sin plan, tu grupo conserva todas sus funciones.
       </p>
 
       {payments.length > 0 && (
@@ -168,7 +264,8 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
           <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
             {payments.map((pay) => (
               <li key={pay.id}>
-                {formatDate(pay.payment_date)} — Q{(pay.amount_cents / 100).toFixed(2)} {pay.plan_tier.toUpperCase()}
+                {formatDate(pay.payment_date)} — {formatQ(pay.amount_cents)} {pay.plan_tier.toUpperCase()} {PERIOD_LABELS[pay.period_months || 1]}
+                {pay.is_renewal ? " (renovación)" : ""}
                 {pay.environment === "test" ? " (TEST)" : ""}
               </li>
             ))}
