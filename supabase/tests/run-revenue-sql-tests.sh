@@ -14,5 +14,12 @@ $Q -f supabase/migrations/20261130000000_recurrente_payments.sql >/dev/null
 $Q -f supabase/migrations/20261130000000_recurrente_payments.sql >/dev/null # idempotent re-run
 $Q -f supabase/migrations/20261201000000_revenue_multiperiod.sql >/dev/null
 $Q -f supabase/migrations/20261201000000_revenue_multiperiod.sql >/dev/null # idempotent re-run
+$Q -f supabase/migrations/20261130000001_promo_codes.sql >/dev/null
+$Q -f supabase/migrations/20261201000001_promo_code_f5_amigo30.sql >/dev/null
 $P -f supabase/tests/recurrente_payments.test.sql
+$P -f supabase/tests/promo_codes.test.sql
+# idempotent re-run must not reset a consumed code
+$Q -f supabase/migrations/20261130000001_promo_codes.sql >/dev/null
+$Q -f supabase/migrations/20261201000001_promo_code_f5_amigo30.sql >/dev/null
+$P -c "DO \$\$ BEGIN ASSERT (SELECT used_count FROM public.promo_codes WHERE code = 'QA-OK-1') = 1, 'rerun reset usage'; END \$\$;"
 echo "SQL revenue tests: OK"

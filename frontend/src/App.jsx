@@ -1082,11 +1082,15 @@ export default function App() {
       const membership = await api.createGroup(profile.id, name);
       track("group_created", { source: "app" }, { dedupe: `group:${membership.group_id}` });
 
-      // Canje atómico del código promocional (si se provisto): activa cortesía
-      // BASIC de 30 días sin cargo ni renovación automática.
+      // Canje atómico del código promocional (si se proveyó): cortesía BASIC
+      // sin cargo ni renovación. Si falla, el grupo igual queda creado.
+      let promoResult = null;
+      let promoError = "";
       if (promoCode) {
-        await api.redeemPromoCode(promoCode, membership.group_id);
-        track("promo_redeemed", { source: "app" }, { dedupe: `promo:${promoCode}` });
+        try {
+          promoResult = await api.redeemPromoCode(promoCode, membership.group_id);
+          track("promo_redeemed", { source: "app" }, { dedupe: `promo:${membership.group_id}` });
+        } catch (err) { promoError = err.message; }
       }
 
       const rows = await api.listMyGroups(profile.id);
@@ -1094,8 +1098,9 @@ export default function App() {
       if (typeof window !== "undefined")
         window.localStorage.setItem("fut5_active_group_id", membership.group_id);
       await loadData(profile, membership.group_id);
-      setNotice(promoCode
-        ? "Grupo creado. ¡Código aplicado: 30 días de BASIC gratis!"
+      if (promoError) setError(`Grupo creado, pero el código no se aplicó: ${promoError}`);
+      setNotice(promoResult
+        ? `Grupo creado. ¡Código aplicado: ${promoResult.free_days} días de BASIC gratis!`
         : "Grupo creado. Ya sos Super Admin de esta chamusca.");
       setPage("matches");
     } catch (err) { setError(err.message); }

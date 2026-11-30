@@ -98,3 +98,25 @@ Order:
 Rollback V1.1: `vercel rollback` to the previous Production deployment; pilot gate back to the
 Grupo Prueba id; courtesy rollback line in the ops script. Migration columns/views are additive
 and can stay.
+
+## Promo code F5-AMIGO30 (branch `feat/f5-promotional-codes-v1`; nothing below has run in Production)
+
+Validated on Staging + Preview: atomic redemption (row lock), admin-only, new groups only (never
+replaces or overwrites a paid row), BASIC courtesy 30 days (`provider='courtesy'`, $0, no
+`provider_subscription_id`), no payment/ledger rows, paid MRR unchanged, conversion to 1/3/6/12 months.
+Evidence: `supabase/tests/promo_codes.test.sql`, `frontend/scripts/qa-staging/promo-codes-suite.cjs`,
+`frontend/scripts/qa-staging/promo-browser-flow.cjs`.
+
+Order (single release):
+
+1. Apply `supabase/migrations/20261130000001_promo_codes.sql`, then
+   `supabase/migrations/20261201000001_promo_code_f5_amigo30.sql` (creates F5-AMIGO30: unused, 1 redemption,
+   expires 2027-12-31). Record both in `supabase_migrations.schema_migrations`.
+   Re-running never resets a used code (`ON CONFLICT DO NOTHING`).
+2. `scripts/release/deploy-production.sh <validated sha>`.
+3. Smoke without consuming the code: `rpc/validate_promo_code` as anon with `F5-AMIGO30` → `valid: true`;
+   `select used_count from promo_codes where code='F5-AMIGO30'` → 0.
+4. A promo group converts to paid only if `BILLING_PILOT_GROUP_IDS` allows it (`*` once BASIC is open).
+
+Rollback: `vercel rollback` to the previous deployment; `UPDATE promo_codes SET is_active = false WHERE code = 'F5-AMIGO30';`.
+Courtesy rows from codes are kept (no money involved).

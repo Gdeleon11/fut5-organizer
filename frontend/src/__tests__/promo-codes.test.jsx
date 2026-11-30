@@ -44,24 +44,25 @@ beforeEach(() => {
 });
 
 describe("api.validatePromoCode", () => {
-  it("resuelve con el dato del código cuando es válido y disponible", async () => {
-    const data = await api.validatePromoCode("F5-AMIGO30");
-    expect(supabase.from).toHaveBeenCalledWith("promo_codes");
-    expect(chainMock.eq).toHaveBeenCalledWith("code", "F5-AMIGO30");
-    expect(chainMock.eq).toHaveBeenCalledWith("is_active", true);
-    expect(data.code).toBe("F5-AMIGO30");
+  it("valida vía RPC puntual (sin leer la tabla) y normaliza el código", async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: { valid: true, code: "F5-AMIGO30", plan_tier: "basic", free_days: 30 }, error: null });
+    const data = await api.validatePromoCode("  f5-amigo30 ");
+    expect(supabase.rpc).toHaveBeenCalledWith("validate_promo_code", { p_code: "F5-AMIGO30" });
+    expect(data.free_days).toBe(30);
   });
 
   it("rechaza un código que no existe", async () => {
-    chainMock.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    supabase.rpc.mockResolvedValueOnce({ data: { valid: false, reason: "not_found" }, error: null });
     await expect(api.validatePromoCode("NOEXISTE")).rejects.toThrow(/no existe o no está disponible/);
   });
 
-  it("rechaza un código ya agotado (used_count >= max_redemptions)", async () => {
-    chainMock.maybeSingle.mockResolvedValueOnce({
-      data: { ...PROMO_CODE_ROW, used_count: 1 },
-      error: null,
-    });
+  it("rechaza un código vencido", async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: { valid: false, reason: "expired" }, error: null });
+    await expect(api.validatePromoCode("F5-AMIGO30")).rejects.toThrow(/vencido/);
+  });
+
+  it("rechaza un código ya utilizado", async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: { valid: false, reason: "fully_redeemed" }, error: null });
     await expect(api.validatePromoCode("F5-AMIGO30")).rejects.toThrow(/ya fue utilizado/);
   });
 });
@@ -78,11 +79,16 @@ describe("api.redeemPromoCode", () => {
 
   it("rechaza cuando el servidor devuelve un error de canje", async () => {
     supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: "promo_code_expired" } });
-    await expect(api.redeemPromoCode("F5-AMIGO30", "g-123")).rejects.toThrow(/promo_code_expired/);
+    await expect(api.redeemPromoCode("F5-AMIGO30", "g-123")).rejects.toThrow(/vencido/);
   });
 
   it("rechaza cuando el grupo ya tiene suscripción activa", async () => {
     supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: "group_already_subscribed" } });
-    await expect(api.redeemPromoCode("F5-AMIGO30", "g-123")).rejects.toThrow(/group_already_subscribed/);
+    await expect(api.redeemPromoCode("F5-AMIGO30", "g-123")).rejects.toThrow(/solo para grupos nuevos/);
+  });
+
+  it("rechaza cuando el usuario no es admin del grupo", async () => {
+    supabase.rpc.mockResolvedValueOnce({ data: null, error: { message: "not_group_admin" } });
+    await expect(api.redeemPromoCode("F5-AMIGO30", "g-123")).rejects.toThrow(/Solo un administrador/);
   });
 });

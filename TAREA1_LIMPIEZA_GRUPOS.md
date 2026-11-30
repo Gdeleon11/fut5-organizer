@@ -1,112 +1,66 @@
-# TAREA 1 — Limpieza de grupos abandonados (Preparación, sin ejecutar en Production)
+# TAREA 1 — Limpieza de grupos abandonados (Production)
 
-> **Estado:** LISTO PARA REVISIÓN DEL PROPIETARIO. No se ha ejecutado ninguna eliminación en Production.
-> La ejecución definitiva en Production requiere: (a) acceso a la BD de Production, (b) aprobación explícita del propietario, y (c) respaldo previo.
+> **Estado:** respaldo hecho y conteos exactos verificados (2026-11-30, solo lectura).
+> **Nada se ha eliminado ni modificado en Production.** El borrado requiere aprobación final del propietario.
 
-## 0. Rama y commit base
-- Rama: `feat/f5-promotional-codes-v1` (creada desde `origin/master` = `e491509`, commit aprobado en Production).
-- Commit base verificado: `e4915098e647153593a473a12cf517d4a26ecd11` (es ancestro directo de HEAD `d17075ac`).
-- Cambios locales sin commitear: ninguno relevante (solo artefactos de prueba sin trackear: `frontend/test-results/`, `frontend/playwright-report/`, etc., preservados).
+## 1. Grupos
 
-## 1. UUIDs exactos (identificados)
-
-Los UUIDs se extrajeron del archivo de ops ya preparado para este propósito
-(`supabase/ops/courtesy_30d_historical_groups.sql`), cuyos nombres coinciden 1:1
-con los grupos de la tarea (incluidos los sufijos `708f` y `a099` en los UUID).
-
-| # | Grupo (tal cual solicita la tarea) | UUID | Acción |
+| Grupo | UUID | Propietario (`owner_id`) | Acción |
 |---|---|---|---|
-| 1 | Tinco | `535067ee-ab1b-424c-8231-6d40dfba4b8e` | **Eliminar** |
-| 2 | Chamusca tinco | `c1e23d1d-4346-4b89-acdc-f43018bfa2a2` | **Eliminar** |
-| 3 | Chamusca Tinco (708f) | `708fafdd-1a27-4e79-b14c-2b231e3a3384` | **Eliminar** |
-| 4 | Chamusca Tinco (a099) | `a099e8b6-a470-4e9a-b0cf-76884b40dd74` | **Eliminar** |
-| 5 | Chamusca domingo | `5e3ee36e-7ed7-4967-9ed1-f1c3b2ebcaf3` | **Eliminar** |
-| 6 | Grupo Prueba | `00e93596-77dd-49fc-9282-5f1c1d052cfe` | **Archivar (conservar)** |
-| 7 | Mi chamusca | `ff77c66a-24d8-48a1-82f4-d1474867345e` | **Conservar intacto** (no tocar) |
+| Tinco | `535067ee-ab1b-424c-8231-6d40dfba4b8e` | `09008d8d…` | Eliminar |
+| Chamusca tinco | `c1e23d1d-4346-4b89-acdc-f43018bfa2a2` | `09008d8d…` | Eliminar |
+| Chamusca Tinco (708f) | `708fafdd-1a27-4e79-b14c-2b231e3a3384` | `09008d8d…` | Eliminar |
+| Chamusca Tinco (a099) | `a099e8b6-a470-4e9a-b0cf-76884b40dd74` | `09008d8d…` | Eliminar |
+| Chamusca domingo | `5e3ee36e-7ed7-4967-9ed1-f1c3b2ebcaf3` | `f47fbaee…` | Eliminar |
+| Grupo Prueba | `00e93596-77dd-49fc-9282-5f1c1d052cfe` | `d8a7a2d8…` | Archivar (ver §5) |
+| Mi chamusca | `ff77c66a-24d8-48a1-82f4-d1474867345e` | `d8a7a2d8…` | Conservar intacto |
 
-Nota: el archivo de ops etiqueta a `708fafdd…` como "Chamusca Tinco (2)" y a
-`a099e8b6…` como "Chamusca Tinco"; los sufijos `708f`/`a099` de los UUID
-confirman el mapeo con los nombres de la tarea.
+Los 5 grupos a eliminar se crearon el 2026-06-19. Su última actividad de usuario es de junio/julio 2026
+(2 partidos "upcoming" del 2026-06-25 y 2026-07-02, sin asistencias). La única escritura reciente es la
+cortesía BASIC de $0 creada hoy a las 13:51 UTC por `supabase/ops/courtesy_30d_historical_groups.sql`
+(apertura V1.1); no es actividad ni pago.
 
-## 2. Reglas de conservación (PROHIBICIONES respetadas)
+## 2. Respaldo verificable
 
-- **Mi chamusca (`ff77c66a…`)**: absolutamente todos sus datos conservados. No se modifica ni se toca.
-- **Grupo Prueba (`00e93596…`)**: se ARCHIVA (no se elimina). Se conserva su historial financiero y el pago real registrado en Recurrente (`subscription_payments` y `group_subscriptions` se dejan intactos).
-- No se eliminan perfiles (`profiles`), cuentas de usuarios (`auth.users`) ni jugadores compartidos (`guest_players` de otros grupos).
-- No se tocan: recurrencias, posiciones, alineaciones, estadísticas, campeonatos, motor de pagos Recurrente, ni tarifario vigente.
+`/Users/Macbook/Projects/fut5-organizer-backups/prod-20261130-pre-cleanup/` (fuera del repo, permisos 600)
 
-## 3. Dependencias que se verían afectadas al eliminar (ON DELETE CASCADE)
+- Generado con `supabase/ops/cleanup_groups_backup.cjs` (solo `GET` vía REST, service role).
+- `delete__*.json`: todas las filas que el borrado eliminaría en cascada.
+- `keep_Grupo_Prueba__*.json` (15 filas) y `keep_Mi_chamusca__*.json` (2.504 filas): copia completa de los grupos conservados.
+- `MANIFEST.json`: filas y sha256 por archivo. Verificado: 36 archivos, 0 diferencias de checksum o conteo.
 
-La tabla `public.groups` es referenciada con `ON DELETE CASCADE` desde, al menos:
-`group_members`, `matches`, `recurring_matches`, `subscription_payments`,
-`group_subscriptions`, `collections`, `fines`, `venues`, `court_reservations`,
-`player_ratings`, `group_expenses`, `group_tags`, `settings`,
-`match_player_stats`, `player_skills`, `tournament_teams`, `radar_listings`,
-`radar_group_settings`.
+## 3. Conteo exacto de lo que se eliminaría (cascada completa, 40+ tablas revisadas)
 
-Al eliminar los 5 grupos abandonados se borran en cascada sus filas en esas tablas.
-**Antes de ejecutar en Production hay que confirmar** que ninguno de esos 5 grupos
-tiene pagos reales en Recurrente o membresías con jugadores compartidos que deban
-conservarse (si los hubiera, se revisa caso por caso). Grupo Prueba y Mi chamusca
-quedan fuera de la eliminación, por lo que sus dependencias se preservan.
+| Tabla | Filas |
+|---|---|
+| groups | 5 |
+| group_subscriptions (cortesía, $0, `provider='courtesy'`) | 5 |
+| matches (708f, "upcoming", sin asistencias) | 2 |
+| group_members (super_admin de 708f) | 1 |
+| **Total** | **13** |
 
-## 4. Respaldo recomendado (antes de cualquier eliminación en Production)
+- `ON DELETE SET NULL` afectado: 0 filas.
+- Pagos (`subscription_payments`), checkouts, ingresos, multas, gastos, cobros, estadísticas, asistencias: **0**.
+- Jugadores compartidos: el único perfil miembro (`09008d8d…`) no pertenece a otro grupo; ninguna fila de otro grupo se toca.
+- Perfiles y cuentas (`profiles`, `auth.users`): no se eliminan (la FK `groups.owner_id` apunta de grupos a perfiles).
+- Métrica: `revenue_mrr.courtesy_groups` baja de 6 a 1; `paying_groups` y `mrr_cents` no cambian.
 
-```bash
-# Ejemplo: volcado de los grupos afectados y sus tablas dependientes
-pg_dump $DATABASE_URL \
-  --table=public.groups \
-  --table=public.group_members \
-  --table=public.matches \
-  --table=public.recurring_matches \
-  --table=public.subscription_payments \
-  --table=public.group_subscriptions \
-  --table=public.collections \
-  --table=public.fines \
-  --file=backup_grupos_antes_de_eliminar_$(date +%F).sql
-```
+## 4. SQL de borrado (preparado, NO ejecutado)
 
-## 5. SQL preparado para Production (NO ejecutar aún)
+`supabase/ops/cleanup_5_abandoned_groups.sql` — una transacción con guardas que hacen ROLLBACK si:
+un grupo protegido está en la lista; existe cualquier pago, checkout o suscripción no-cortesía; o los
+conteos difieren del respaldo (5 grupos, 1 membresía, 5 cortesías, 2 partidos, 0 otras filas).
+Probado en una BD local desechable: aborta ante un pago, aborta ante una asistencia nueva, y en el
+estado exacto borra solo esas 13 filas (Grupo Prueba, su pago y Mi chamusca intactos).
 
-```sql
--- =============================================================================
--- TAREA 1 — Eliminación de 5 grupos abandonados (Production)
--- SOLO ejecutar tras: respaldo + verificación de dependencias + aprobación del propietario.
--- NO tocar: Grupo Prueba (00e93596…) ni Mi chamusca (ff77c66a…).
--- =============================================================================
-BEGIN;
+## 5. Grupo Prueba — "archivar"
 
--- Opcional: marcar como archivado antes de borrar (auditoría)
--- INSERT INTO public.groups_audit_log (...) SELECT ... WHERE id IN (...);
+`groups` no tiene columna ni mecanismo de archivo, y agregarlo sería una funcionalidad nueva. Estado
+actual: 10 membresías (1 activa: el propietario), BASIC pagado por Recurrente hasta 2026-12-29 con la
+renovación cancelada, 1 pago real (Q10, fee Q2.45). Es además el grupo del pilot gate si
+`BILLING_PILOT_GROUP_IDS` no está en `*`.
 
-DELETE FROM public.groups
-WHERE id IN (
-  '535067ee-ab1b-424c-8231-6d40dfba4b8e', -- Tinco
-  'c1e23d1d-4346-4b89-acdc-f43018bfa2a2', -- Chamusca tinco
-  '708fafdd-1a27-4e79-b14c-2b231e3a3384', -- Chamusca Tinco (708f)
-  'a099e8b6-a470-4e9a-b0cf-76884b40dd74', -- Chamusca Tinco (a099)
-  '5e3ee36e-7ed7-4967-9ed1-f1c3b2ebcaf3'  -- Chamusca domingo
-);
-
--- Verificación: los grupos conservados deben seguir existiendo
-SELECT id, name FROM public.groups
-WHERE id IN (
-  '00e93596-77dd-49fc-9282-5f1c1d052cfe', -- Grupo Prueba (archivado)
-  'ff77c66a-24d8-48a1-82f4-d1474867345e'  -- Mi chamusca (conservado)
-);
-
-COMMIT;
-```
-
-## 6. ¿Por qué no se ejecutó en Production?
-
-- No hay credenciales de la BD de Production disponibles en este entorno (solo una BD de desarrollo vacía).
-- La instrucción es explícita: "No desplegar Production sin aprobación" y "Entregar el listado de registros afectados antes de ejecutar la eliminación definitiva en Production".
-- Por tanto, este documento es el **listado de registros afectados entregado previo a la ejecución**. El propietario debe revisar UUIDs, dependencias y autorizar la ejecución.
-
-## 7. GO/NO-GO para TAREA 1
-
-- **Listado de registros afectados:** ENTREGADO (sección 1 y 4).
-- **UUIDs exactos:** IDENTIFICADOS (sección 1).
-- **Backup, dependencias y SQL preparado:** DOCUMENTADO (secciones 3, 4, 5).
-- **Ejecución en Production:** PENDIENTE DE APROBACIÓN Y ACCESO A BD.
+Opción propuesta (requiere decisión del propietario): no tocar ningún dato y considerarlo archivado
+(no se usa; el plan vence solo el 2026-12-29). Alternativa reversible: desactivar la única membresía
+activa (`group_members.is_active = false`, 1 fila) para ocultarlo de la app; se revierte con la misma
+fila en `true`. En ambos casos el historial financiero queda intacto.

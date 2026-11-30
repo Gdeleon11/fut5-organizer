@@ -3,6 +3,7 @@ import PublicHeader from "../components/PublicHeader.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
 import AdBanner from "../components/AdBanner.jsx";
 import { track } from "../analytics.js";
+import { api } from "../api.js";
 import { PERIODS, PERIOD_LABELS, formatQ, quote } from "../billing/pricing.js";
 
 /** Total for the selected period, monthly equivalent, renewal and real savings. */
@@ -195,19 +196,6 @@ export default function LandingPage({ onLogin, onNavigate }) {
     }
   };
 
-  const handleCreateGroupWithPromo = async () => {
-    // Si hay código promocional, validarlo antes de crear el grupo
-    if (promoCode.trim()) {
-      if (!promoValid) {
-        // Intenta validar primero
-        await handlePromoCode();
-        if (!promoValid) return; // El error ya se mostró
-      }
-      // Si ya estaba validado, guardarlo para el flujo de creación de grupo
-      try { localStorage.setItem("fut5_promo_code", promoCode.trim()); } catch {}
-    }
-    onLogin?.("signup");
-  };
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--bg, #090d16)", color: "var(--text, #ffffff)" }}>

@@ -7,7 +7,7 @@
 --   public.promo_codes — Códigos de invitación para crear grupos con prueba gratuita
 --
 -- RLS:
---   - promo_codes: público puede leer códigos activos para validar;
+--   - promo_codes: sin lectura directa (validación y canje vía RPC);
 --     solo comercial_operators pueden gestionar (insertar/actualizar/desactivar).
 -- =============================================================================
 
@@ -38,24 +38,21 @@ CREATE INDEX IF NOT EXISTS promo_codes_expires_at_idx ON public.promo_codes (exp
 
 ALTER TABLE public.promo_codes ENABLE ROW LEVEL SECURITY;
 
--- Permitir a cualquier usuario autenticado leer códigos activos (para validar al canjear)
-CREATE POLICY "promo_codes_select_active_public"
-  ON public.promo_codes
-  FOR SELECT
-  TO authenticated
-  USING (
-    is_active = true
-    AND expires_at >= CURRENT_DATE
-    AND used_count < max_redemptions
-  );
+-- Sin lectura directa para usuarios: la validación pasa por la RPC
+-- validate_promo_code (no permite listar ni enumerar códigos) y el canje por
+-- redeem_promo_code (migración 20261201000001).
+DROP POLICY IF EXISTS "promo_codes_select_active_public" ON public.promo_codes;
 
 -- Solo comercial_operators pueden gestionar códigos
+DROP POLICY IF EXISTS "promo_codes_manage_commercial_operator" ON public.promo_codes;
 CREATE POLICY "promo_codes_manage_commercial_operator"
   ON public.promo_codes
   FOR ALL
   TO authenticated
   USING (public.is_commercial_operator())
   WITH CHECK (public.is_commercial_operator());
+
+REVOKE ALL ON public.promo_codes FROM anon;
 
 COMMIT;
 

@@ -254,6 +254,18 @@ async function matchExistsOnDate(groupId, date, startTime, venue, title, recurri
 
 export { guatemalaParts, guatemalaISODate, addGuatemalaDays, nextOccurrenceStr, addWeeksStr, todayStr };
 
+const PROMO_ERRORS = {
+  not_found: "El código promocional no existe o no está disponible.",
+  expired: "El código promocional está vencido.",
+  fully_redeemed: "El código promocional ya fue utilizado.",
+  promo_code_not_found: "El código promocional no existe o no está disponible.",
+  promo_code_expired: "El código promocional está vencido.",
+  promo_code_fully_redeemed: "El código promocional ya fue utilizado.",
+  group_already_subscribed: "Este código es solo para grupos nuevos sin plan.",
+  not_group_admin: "Solo un administrador del grupo puede aplicar el código.",
+  not_authenticated: "Iniciá sesión para aplicar el código.",
+};
+
 export const api = {
   async getProfile(profileId) {
     const client = requireSupabase();
@@ -2663,24 +2675,13 @@ ficá tus permisos.");
 
   async validatePromoCode(code) {
     const client = requireSupabase();
-
-    const { data, error } = await client
-      .from("promo_codes")
-      .select("*")
-      .eq("code", code.trim().toUpperCase())
-      .eq("is_active", true)
-      .gte("expires_at", new Date().toISOString().slice(0, 10))
-      .limit(1)
-      .maybeSingle();
-
-    if (error || !data) {
-      throw new Error("El código promocional no existe o no está disponible.");
+    const { data, error } = await client.rpc("validate_promo_code", {
+      p_code: String(code || "").trim().toUpperCase(),
+    });
+    if (error) throw new Error("No se pudo validar el código. Intentá de nuevo.");
+    if (!data?.valid) {
+      throw new Error(PROMO_ERRORS[data?.reason] || PROMO_ERRORS.not_found);
     }
-
-    if (data.used_count >= data.max_redemptions) {
-      throw new Error("El código promocional ya fue utilizado.");
-    }
-
     return data;
   },
 
@@ -2698,11 +2699,9 @@ ficá tus permisos.");
     });
 
     if (error) {
-      const message =
-        error?.message ||
-        error?.error ||
-        "No se pudo canjear el código promocional.";
-      throw new Error(message);
+      const raw = String(error?.message || "");
+      const key = Object.keys(PROMO_ERRORS).find((k) => raw.includes(k));
+      throw new Error(key ? PROMO_ERRORS[key] : "No se pudo canjear el código promocional.");
     }
 
     return data;
