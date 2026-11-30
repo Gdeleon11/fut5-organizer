@@ -86,10 +86,10 @@ async function setup() {
   console.log(JSON.stringify({ groups: s.groups, users: Object.fromEntries(Object.entries(s.users).map(([k, v]) => [k, v.id])) }, null, 2));
 }
 
-async function checkout(group = "A", planTier = "basic", method = "card") {
+async function checkout(group = "A", planTier = "basic", method = "card", period = "1") {
   const s = load();
-  const admin = { A: "adminA", B: "adminB", H: "adminH" }[group];
-  const r = await preview("/api/subscriptions/checkout", await login(s.users[admin]), { groupId: s.groups[group], planTier, method, amountCents: 1 });
+  const admin = { A: "adminA", B: "adminB", H: "adminH" }[group] || "adminH";
+  const r = await preview("/api/subscriptions/checkout", await login(s.users[admin]), { groupId: s.groups[group], planTier, method, periodMonths: Number(period), amountCents: 1 });
   console.log(JSON.stringify({ status: r.status, ...r.data }, null, 2));
 }
 
@@ -122,8 +122,8 @@ async function status() {
   const q = (t, sel, extra = "") => sb(`/rest/v1/${t}?select=${sel}&group_id=in.(${ids})${extra}`).then((r) => r.data);
   const label = Object.fromEntries(Object.entries(s.groups).map(([k, v]) => [v, k]));
   const tag = (rows) => (rows || []).map((r) => ({ group: label[r.group_id], ...r, group_id: undefined }));
-  console.log("== group_subscriptions"); console.table(tag(await q("group_subscriptions", "group_id,plan_tier,status,valid_from,valid_until,environment,provider_subscription_id,cancel_at_period_end,current_period_end")));
-  console.log("== subscription_payments"); console.table(tag(await q("subscription_payments", "group_id,plan_tier,amount_cents,payment_method,provider_payment_id,provider_subscription_id,environment,validity_period_end,recorded_at")));
+  console.log("== group_subscriptions"); console.table(tag(await q("group_subscriptions", "group_id,plan_tier,period_months,amount_cents,status,valid_until,provider_subscription_id,cancel_at_period_end,scheduled_period_months,current_period_end")));
+  console.log("== subscription_payments"); console.table(tag(await q("subscription_payments", "group_id,period_months,amount_cents,provider_fee_cents,is_renewal,provider_payment_id,validity_period_start,validity_period_end")));
   console.log("== subscription_checkouts"); console.table(tag(await q("subscription_checkouts", "group_id,plan_tier,method,amount_cents,status,provider_checkout_id,provider_subscription_id,paid_at", "&order=created_at")));
   const ev = await sb(`/rest/v1/payment_webhook_events?select=svix_id,event_type,outcome,error,received_at,processed_at&environment=eq.test&order=received_at.desc&limit=25`);
   console.log("== payment_webhook_events (test)"); console.table(ev.data);
@@ -161,42 +161,54 @@ const rc = (args, data) => {
   return d.data;
 };
 
-/** Sandbox-only: same server-side row + metadata the checkout endpoint writes, plus a Test Clock customer. */
-async function renewalSetup() {
+const PRICE = { 1: 1000, 3: 3000, 6: 5500, 12: 10000 };
+const LABEL = { 1: "Mensual", 3: "Trimestral", 6: "Semestral", 12: "Anual" };
+
+/**
+ * Sandbox-only: the same server-side row + metadata the checkout endpoint
+ * writes, plus a Test Clock customer frozen at `frozenAt` (end-of-month /
+ * leap-year dates). Recurrente requires a customer for Test Clocks and our
+ * endpoint does not take one, so the checkout is created here.
+ */
+async function renewalSetup(period = "1", frozenAt = new Date().toISOString()) {
   const s = load();
+  const months = Number(period);
+  if (!PRICE[months]) throw new Error("period must be 1|3|6|12");
   if (rc("test credentials").environment !== "sandbox") throw new Error("not sandbox");
-  const g = await sb("/rest/v1/groups", { method: "POST", prefer: "return=representation", body: { name: `QA Renovación ${Date.now()}`, owner_id: s.users.adminH.id } });
-  s.groups.R = g.data[0].id;
-  await sb("/rest/v1/group_members", { method: "POST", body: { group_id: s.groups.R, profile_id: s.users.adminH.id, role: "admin", is_active: true } });
-  const clock = rc("test-clocks create", { name: `f5-renewal-${Date.now()}`, frozen_at: new Date().toISOString() });
-  const customer = rc("customers create", { email: `rc-qa-renewal-${Date.now()}@f5staging.test`, full_name: "QA Renovación", test_clock_id: clock.id });
-  const row = (await sb("/rest/v1/subscription_checkouts", { method: "POST", prefer: "return=representation", body: { group_id: s.groups.R, plan_tier: "basic", method: "card_recurring", amount_cents: 1000, currency: "GTQ", environment: "test", created_by: s.users.adminH.id, status: "pending" } })).data[0];
-  const metadata = { f5_checkout_id: row.id, group_id: s.groups.R, plan_tier: "basic", environment: "test" };
+  const key = `P${months}`;
+  const g = await sb("/rest/v1/groups", { method: "POST", prefer: "return=representation", body: { name: `QA ${LABEL[months]} ${Date.now()}`, owner_id: s.users.adminH.id } });
+  s.groups[key] = g.data[0].id;
+  await sb("/rest/v1/group_members", { method: "POST", body: { group_id: s.groups[key], profile_id: s.users.adminH.id, role: "admin", is_active: true } });
+  const clock = rc("test-clocks create", { name: `f5-${key}-${Date.now()}`, frozen_at: frozenAt });
+  const customer = rc("customers create", { email: `rc-qa-${key.toLowerCase()}-${Date.now()}@f5staging.test`, full_name: `QA ${LABEL[months]}`, test_clock_id: clock.id });
+  const row = (await sb("/rest/v1/subscription_checkouts", { method: "POST", prefer: "return=representation", body: { group_id: s.groups[key], plan_tier: "basic", method: "card_recurring", amount_cents: PRICE[months], currency: "GTQ", period_months: months, environment: "test", created_by: s.users.adminH.id, status: "pending" } })).data[0];
+  const metadata = { f5_checkout_id: row.id, group_id: s.groups[key], plan_tier: "basic", period_months: String(months), environment: "test" };
   const ch = rc("checkouts create", {
-    items: [{ name: "F5 Manager BASIC — QA Renovación", amount_in_cents: 1000, currency: "GTQ", quantity: 1, charge_type: "recurring", billing_interval: "month", billing_interval_count: 1, payment_method_types: ["card"], metadata }],
+    items: [{ name: `F5 Manager BASIC ${LABEL[months]} — QA`, amount_in_cents: PRICE[months], currency: "GTQ", quantity: 1, charge_type: "recurring", billing_interval: "month", billing_interval_count: months, payment_method_types: ["card"], metadata }],
     customer_id: customer.id, metadata,
     success_url: `${PREVIEW}/?billing=return&f5c=${row.id}`, cancel_url: `${PREVIEW}/?billing=cancelled&f5c=${row.id}`,
   });
   await sb(`/rest/v1/subscription_checkouts?id=eq.${row.id}`, { method: "PATCH", body: { provider_checkout_id: ch.id } });
-  s.renewal = { clock: clock.id, customer: customer.id, checkout: ch.id, frozen_at: clock.frozen_at };
+  s.renewals = { ...(s.renewals || {}), [key]: { clock: clock.id, customer: customer.id, checkout: ch.id, frozen_at: clock.frozen_at, months } };
   save(s);
-  console.log(JSON.stringify({ group: s.groups.R, testClock: clock.id, checkoutUrl: ch.checkout_url }, null, 2));
+  console.log(JSON.stringify({ key, group: s.groups[key], testClock: clock.id, frozenAt: clock.frozen_at, amount: PRICE[months], checkoutUrl: ch.checkout_url }));
 }
 
-async function renewalAdvance() {
+async function renewalAdvance(key = "P1") {
   const s = load();
-  const ch = rc(`checkouts get --id ${s.renewal.checkout}`);
+  const r = s.renewals[key];
+  const ch = rc(`checkouts get --id ${r.checkout}`);
   const subId = ch.payment?.paymentable?.id;
   const sub = rc(`subscriptions get --id ${subId}`);
   const target = new Date(new Date(sub.current_period_end).getTime() + 2 * 86400e3).toISOString();
-  rc(`test-clocks advance --id ${s.renewal.clock}`, { frozen_at: target });
-  for (let i = 0; i < 40; i++) {
-    const c = rc(`test-clocks get --id ${s.renewal.clock}`);
+  rc(`test-clocks advance --id ${r.clock}`, { frozen_at: target });
+  for (let i = 0; i < 60; i++) {
+    const c = rc(`test-clocks get --id ${r.clock}`);
     if (c.status === "ready") break;
-    await new Promise((r) => setTimeout(r, 3000));
+    await new Promise((res) => setTimeout(res, 3000));
   }
   const after = rc(`subscriptions get --id ${subId}`);
-  console.log(JSON.stringify({ subscription: subId, before: sub.current_period_end, after: after.current_period_end, status: after.status }, null, 2));
+  console.log(JSON.stringify({ key, subscription: subId, start: sub.current_period_start, firstEnd: sub.current_period_end, secondEnd: after.current_period_end, status: after.status }));
 }
 
 async function cleanup() {
