@@ -73,3 +73,28 @@ the five Production variables, `vercel deploy --prod`.
 - A plan never blocks a group: groups without a plan keep every feature; players never pay.
 - `payment_webhook_events.payload` keeps the raw event (includes payer email/phone). Define a retention period.
 - `expire_group_subscriptions()` is housekeeping only; the effective plan is computed by date in `group_plan`.
+
+## Revenue V1.1 — opening (requires owner approval; nothing below has run in Production)
+
+Validated on Preview + Staging (Sandbox): 4 BASIC periods paid, activated, renewed with Test Clocks
+at end-of-month / leap dates, cancelled, scheduled change, manipulated prices rejected.
+
+Order:
+
+1. Refresh the Production backup (same procedure as `prod-20261130-pre-revenue`).
+2. Apply `supabase/migrations/20261201000000_revenue_multiperiod.sql` (additive; the running
+   deployment keeps working: `apply_verified_payment` accepts the old 7-argument call).
+   Record it in `supabase_migrations.schema_migrations`.
+3. Backfill the real fee of the first LIVE charge:
+   `UPDATE subscription_payments SET provider_fee_cents = 245 WHERE provider_payment_id = 'in_hevkxrkz' AND provider_fee_cents IS NULL;`
+4. `scripts/release/deploy-production.sh <validated sha>` (pilot gate still = Grupo Prueba).
+5. Smoke: home 200, forged webhook 401, checkout without session 401, landing period selector.
+6. Apply `supabase/ops/courtesy_30d_historical_groups.sql` (marks the 6 historical groups without
+   a LIVE row; skips Grupo Prueba's paid subscription).
+7. Open BASIC: set `BILLING_PILOT_GROUP_IDS` and `VITE_BILLING_PILOT_GROUP_IDS` to `*` in Vercel
+   Production and redeploy the same sha. `PLUS_LIVE_ENABLED` stays `false`.
+8. Owner checks password recovery on f5manager.lat (request link → `/login` → new password).
+
+Rollback V1.1: `vercel rollback` to the previous Production deployment; pilot gate back to the
+Grupo Prueba id; courtesy rollback line in the ops script. Migration columns/views are additive
+and can stay.
