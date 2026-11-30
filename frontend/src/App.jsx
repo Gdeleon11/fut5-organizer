@@ -1072,7 +1072,7 @@ export default function App() {
     finally { setLoading(false); }
   }
 
-  async function createGroup(name) {
+  async function createGroup(name, promoCode) {
     setNotice(""); setError(""); setLoading(true);
     try {
       if (isDemoMode) {
@@ -1081,12 +1081,22 @@ export default function App() {
       }
       const membership = await api.createGroup(profile.id, name);
       track("group_created", { source: "app" }, { dedupe: `group:${membership.group_id}` });
+
+      // Canje atómico del código promocional (si se provisto): activa cortesía
+      // BASIC de 30 días sin cargo ni renovación automática.
+      if (promoCode) {
+        await api.redeemPromoCode(promoCode, membership.group_id);
+        track("promo_redeemed", { source: "app" }, { dedupe: `promo:${promoCode}` });
+      }
+
       const rows = await api.listMyGroups(profile.id);
       setMemberships(rows); setActiveGroupId(membership.group_id);
       if (typeof window !== "undefined")
         window.localStorage.setItem("fut5_active_group_id", membership.group_id);
       await loadData(profile, membership.group_id);
-      setNotice("Grupo creado. Ya sos Super Admin de esta chamusca.");
+      setNotice(promoCode
+        ? "Grupo creado. ¡Código aplicado: 30 días de BASIC gratis!"
+        : "Grupo creado. Ya sos Super Admin de esta chamusca.");
       setPage("matches");
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }

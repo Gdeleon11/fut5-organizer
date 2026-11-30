@@ -124,7 +124,7 @@ describe("Groups and roles", () => {
     await waitFor(() => expect(onUpdateDescription).toHaveBeenCalledWith("Miércoles 7 PM"));
     fireEvent.change(screen.getByLabelText("Nombre del grupo"), { target: { value: "  Nueva  " } });
     fireEvent.click(screen.getByRole("button", { name: "Crear grupo" }));
-    await waitFor(() => expect(onCreateGroup).toHaveBeenCalledWith("Nueva"));
+    await waitFor(() => expect(onCreateGroup).toHaveBeenCalledWith("Nueva", null));
     fireEvent.click(screen.getByRole("button", { name: /Roles y permisos/ }));
     expect(screen.getByRole("table", { name: /Qué puede hacer cada rol/ })).toBeTruthy();
   });

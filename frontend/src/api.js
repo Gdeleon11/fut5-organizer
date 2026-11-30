@@ -2670,84 +2670,41 @@ ficá tus permisos.");
       .eq("code", code.trim().toUpperCase())
       .eq("is_active", true)
       .gte("expires_at", new Date().toISOString().slice(0, 10))
-      .gt("max_redemptions", 0) // usado_count < max_redemptions
       .limit(1)
-      .single();
+      .maybeSingle();
 
     if (error || !data) {
       throw new Error("El código promocional no existe o no está disponible.");
     }
 
+    if (data.used_count >= data.max_redemptions) {
+      throw new Error("El código promocional ya fue utilizado.");
+    }
+
     return data;
   },
 
+  /**
+   * Canje atómico del código promocional en el servidor.
+   * Valida y consume el código en una sola transacción (RPC redeem_promo_code).
+   * No acredita pago ni ingreso: activa una cortesía BASIC de 30 días.
+   */
   async redeemPromoCode(code, groupId) {
     const client = requireSupabase();
 
-    // Primero validar que el código exista y esté disponible
-    const codeData = await this.validatePromoCode(code);
+    const { data, error } = await client.rpc("redeem_promo_code", {
+      p_code: code,
+      p_group_id: groupId,
+    });
 
-    // Verificar que el grupo no tenga ya una suscripción activa
-    const existing = await this.listActiveSubscription(groupId);
-    if (existing) {
-      throw new Error("Este grupo ya tiene una suscripción activa.");
+    if (error) {
+      const message =
+        error?.message ||
+        error?.error ||
+        "No se pudo canjear el código promocional.";
+      throw new Error(message);
     }
 
-    // Insertar el pago con código promocional (costo 0)
-    const { data: payment, error: payError } = await client
-      .from("subscription_payments")
-      .insert({
-        group_id: groupId,
-        plan_tier: "basic",
-        amount_cents: 0,
-        currency: "GTQ",
-        payment_date: new Date().toISOString().slice(0, 10),
-        validity_period_start: new Date().toISOString().slice(0, 10),
-        validity_period_end: new Date(
-          Date.now() + codeData.free_days * 24 * 60 * 60 * 1000
-        ).toISOString().slice(0, 10),
-        payment_method: "promo_code",
-        payment_reference: code.toUpperCase().trim(),
-        notes: `Código promocional: ${code.toUpperCase().trim()} (${codeData.free_days} días gratis)`,
-      })
-      .select("*")
-      .single();
-
-    if (payError) {
-      throw new Error("No se pudo registrar el pago promocional.");
-    }
-
-    // Crear la suscripción del grupo (activada)
-    const { data: sub, error: subError } = await client
-      .from("group_subscriptions")
-      .insert({
-        group_id: groupId,
-        plan_tier: "basic",
-        status: "active",
-        valid_from: new Date().toISOString().slice(0, 10),
-        valid_until: new Date(
-          Date.now() + codeData.free_days * 24 * 60 * 60 * 1000
-        ).toISOString().slice(0, 10),
-      })
-      .select("*")
-      .single();
-
-    if (subError) {
-      // Si falló crear la suscripción, revertir el pago
-      await client.from("subscription_payments").delete().eq("id", payment.id);
-      throw new Error("No se pudo crear la suscripción.");
-    }
-
-    // Marcar el código como usado
-    await client
-      .from("promo_codes")
-      .update({
-        used_count: data.used_count + 1,
-        used_by: null,
-        used_at: new Date().toISOString(),
-      })
-      .eq("code", code.toUpperCase().trim());
-
-    return { ...sub, payment: payment };
+    return data;
   },
 };

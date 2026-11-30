@@ -15,13 +15,23 @@ function extractGroupQuery(value) {
   }
 }
 
+const PROMO_STORAGE_KEY = "fut5_promo_code";
+
 export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpenRadar }) {
   const [groupName, setGroupName] = useState("");
+  const [promoCode, setPromoCode] = useState(() => {
+    try {
+      return localStorage.getItem(PROMO_STORAGE_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
   const [searchText, setSearchText] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [joiningId, setJoiningId] = useState("");
   const [formError, setFormError] = useState("");
+  const [redeeming, setRedeeming] = useState(false);
 
   const normalizedSearch = useMemo(() => extractGroupQuery(searchText), [searchText]);
 
@@ -34,7 +44,17 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
       return;
     }
 
-    await onCreateGroup(groupName.trim());
+    setRedeeming(true);
+    try {
+      await onCreateGroup(groupName.trim(), promoCode.trim().toUpperCase() || null);
+      // El código ya se consumió al crear el grupo: no volver a ofrecerlo.
+      try { localStorage.removeItem(PROMO_STORAGE_KEY); } catch {}
+      setPromoCode("");
+    } catch (err) {
+      setFormError(err.message || "No se pudo crear el grupo con el código promocional.");
+    } finally {
+      setRedeeming(false);
+    }
   }
 
   async function submitSearch(event) {
@@ -97,7 +117,20 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
               Nombre del grupo
               <input placeholder="Ej. Chamusca de los miércoles" value={groupName} onChange={(event) => setGroupName(event.target.value)} />
             </label>
-            <button className="pub-btn" type="submit">Crear grupo</button>
+            <label className="pub-field" style={{ marginTop: ".75rem" }}>
+              Código promocional (opcional)
+              <input
+                placeholder="Ej. F5-AMIGO30"
+                value={promoCode}
+                onChange={(e) => setPromoCode(e.target.value.trim().toUpperCase())}
+              />
+              <small style={{ color: "var(--text-muted, #94a3b8)", fontSize: ".8rem" }}>
+                30 días gratis en plan BASIC · 1 sola redención · sin tarjeta · sin renovación automática
+              </small>
+            </label>
+            <button className="pub-btn" type="submit" disabled={redeeming}>
+              {redeeming ? "Creando y aplicando código…" : "Crear grupo"}
+            </button>
           </form>
         </section>
 

@@ -171,6 +171,11 @@ export default function LandingPage({ onLogin, onNavigate }) {
 
   const handleSignup = () => {
     track("signup_start", { source: "landing_hero" }, { dedupe: "session" });
+    // Si se validó un código promocional, persistirlo para que la creación de
+    // el grupo (tras el registro) lo canjee automáticamente.
+    if (promoCode.trim() && promoValid) {
+      try { localStorage.setItem("fut5_promo_code", promoCode.trim()); } catch {}
+    }
     onLogin?.("signup");
   };
 
@@ -198,9 +203,10 @@ export default function LandingPage({ onLogin, onNavigate }) {
         await handlePromoCode();
         if (!promoValid) return; // El error ya se mostró
       }
-      // Si ya estaba validado, usarlo directamente
+      // Si ya estaba validado, guardarlo para el flujo de creación de grupo
+      try { localStorage.setItem("fut5_promo_code", promoCode.trim()); } catch {}
     }
-    onLogin?.("signup", { promoCode: promoCode.trim() || null });
+    onLogin?.("signup");
   };
 
   return (
@@ -314,7 +320,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
           )}
           {promoValid && promoData && (
             <p style={{ fontSize: "0.8rem", color: "#10b981", marginTop: "0.5rem", marginLeft: "0" }}>
-              ✓ Código válido: {promoData.free_days} días gratis en plan {promoData.position_short === "basic" ? "Básico" : "Plus"}
+              ✓ Código válido: {promoData.free_days} días gratis en plan {promoData.plan_tier === "basic" ? "Básico" : "Plus"}
             </p>
           )}
           <button

@@ -163,6 +163,7 @@ export default function GroupsPage({
   const { design } = useAppearance();
   const variant = design === "command" ? "command" : "editorial";
   const [name, setName] = useState("");
+  const [promoCode, setPromoCode] = useState("");
   const [formError, setFormError] = useState("");
   const [tab, setTab] = useState(initialTab === "settings" && !isSuperAdmin ? "groups" : initialTab);
   const activeMembership =
@@ -179,8 +180,9 @@ export default function GroupsPage({
       setFormError("Poné el nombre de la chamusca.");
       return;
     }
-    await onCreateGroup(name.trim());
+    await onCreateGroup(name.trim(), promoCode.trim().toUpperCase() || null);
     setName("");
+    setPromoCode("");
   }
 
   const tabs = [
@@ -291,6 +293,11 @@ export default function GroupsPage({
                     <label className="md-form-wide">
                       Nombre del grupo
                       <input placeholder="Ej. Chamusca de los miércoles" value={name} onChange={(event) => setName(event.target.value)} />
+                    </label>
+                    <label className="md-form-wide" style={{ marginTop: "10px" }}>
+                      Código promocional (opcional)
+                      <input placeholder="Ej. F5-AMIGO30" value={promoCode} onChange={(event) => setPromoCode(event.target.value.trim().toUpperCase())} />
+                      <small style={{ color: "inherit", opacity: 0.7, fontSize: ".8rem", display: "block", marginTop: "4px" }}>30 días gratis en BASIC · sin tarjeta · sin renovación automática</small>
                     </label>
                     <div className="md-form-actions"><button className="md-btn md-btn-accent" type="submit">Crear grupo</button></div>
                   </form>
