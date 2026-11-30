@@ -8,6 +8,8 @@
  *   node recurrente-sandbox-suite.cjs negatives        authz / pricing checks against Preview
  *   node recurrente-sandbox-suite.cjs status           evidence from Staging
  *   node recurrente-sandbox-suite.cjs cancel A         cancel at period end
+ *   node recurrente-sandbox-suite.cjs renewal-setup    group R + Test Clock customer + Q10 checkout
+ *   node recurrente-sandbox-suite.cjs renewal-advance  move the clock past the period end (real renewal charge)
  *   node recurrente-sandbox-suite.cjs cleanup          delete synthetic users/groups
  *
  * State (test passwords, ids) is kept in $QA_STATE (outside the repo).
@@ -151,6 +153,52 @@ async function cancel(group = "A") {
   console.log(JSON.stringify({ status: r.status, ...r.data }));
 }
 
+const rc = (args, data) => {
+  const argv = [...args.split(" "), "--sandbox", "--compact", ...(data ? ["--data", JSON.stringify(data)] : [])];
+  const out = require("node:child_process").execFileSync("recurrente", argv, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const d = JSON.parse(out);
+  if (!d.ok) throw new Error(`recurrente ${args}: ${JSON.stringify(d.error)}`);
+  return d.data;
+};
+
+/** Sandbox-only: same server-side row + metadata the checkout endpoint writes, plus a Test Clock customer. */
+async function renewalSetup() {
+  const s = load();
+  if (rc("test credentials").environment !== "sandbox") throw new Error("not sandbox");
+  const g = await sb("/rest/v1/groups", { method: "POST", prefer: "return=representation", body: { name: `QA Renovación ${Date.now()}`, owner_id: s.users.adminH.id } });
+  s.groups.R = g.data[0].id;
+  await sb("/rest/v1/group_members", { method: "POST", body: { group_id: s.groups.R, profile_id: s.users.adminH.id, role: "admin", is_active: true } });
+  const clock = rc("test-clocks create", { name: `f5-renewal-${Date.now()}`, frozen_at: new Date().toISOString() });
+  const customer = rc("customers create", { email: `rc-qa-renewal-${Date.now()}@f5staging.test`, full_name: "QA Renovación", test_clock_id: clock.id });
+  const row = (await sb("/rest/v1/subscription_checkouts", { method: "POST", prefer: "return=representation", body: { group_id: s.groups.R, plan_tier: "basic", method: "card_recurring", amount_cents: 1000, currency: "GTQ", environment: "test", created_by: s.users.adminH.id, status: "pending" } })).data[0];
+  const metadata = { f5_checkout_id: row.id, group_id: s.groups.R, plan_tier: "basic", environment: "test" };
+  const ch = rc("checkouts create", {
+    items: [{ name: "F5 Manager BASIC — QA Renovación", amount_in_cents: 1000, currency: "GTQ", quantity: 1, charge_type: "recurring", billing_interval: "month", billing_interval_count: 1, payment_method_types: ["card"], metadata }],
+    customer_id: customer.id, metadata,
+    success_url: `${PREVIEW}/?billing=return&f5c=${row.id}`, cancel_url: `${PREVIEW}/?billing=cancelled&f5c=${row.id}`,
+  });
+  await sb(`/rest/v1/subscription_checkouts?id=eq.${row.id}`, { method: "PATCH", body: { provider_checkout_id: ch.id } });
+  s.renewal = { clock: clock.id, customer: customer.id, checkout: ch.id, frozen_at: clock.frozen_at };
+  save(s);
+  console.log(JSON.stringify({ group: s.groups.R, testClock: clock.id, checkoutUrl: ch.checkout_url }, null, 2));
+}
+
+async function renewalAdvance() {
+  const s = load();
+  const ch = rc(`checkouts get --id ${s.renewal.checkout}`);
+  const subId = ch.payment?.paymentable?.id;
+  const sub = rc(`subscriptions get --id ${subId}`);
+  const target = new Date(new Date(sub.current_period_end).getTime() + 2 * 86400e3).toISOString();
+  rc(`test-clocks advance --id ${s.renewal.clock}`, { frozen_at: target });
+  for (let i = 0; i < 40; i++) {
+    const c = rc(`test-clocks get --id ${s.renewal.clock}`);
+    if (c.status === "ready") break;
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  const after = rc(`subscriptions get --id ${subId}`);
+  console.log(JSON.stringify({ subscription: subId, before: sub.current_period_end, after: after.current_period_end, status: after.status }, null, 2));
+}
+
 async function cleanup() {
   const s = load();
   for (const id of Object.values(s.groups || {})) await sb(`/rest/v1/groups?id=eq.${id}`, { method: "DELETE" });
@@ -160,5 +208,5 @@ async function cleanup() {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-({ setup, checkout, negatives, status, cancel, cleanup })[cmd]?.(...args).catch((e) => { console.error(e.message); process.exit(1); })
+({ setup, checkout, negatives, status, cancel, cleanup, "renewal-setup": renewalSetup, "renewal-advance": renewalAdvance })[cmd]?.(...args).catch((e) => { console.error(e.message); process.exit(1); })
   ?? console.log("commands: setup | checkout <A|B|H> <basic|plus> [card|bank_transfer] | negatives | status | cancel <A|B> | cleanup");
