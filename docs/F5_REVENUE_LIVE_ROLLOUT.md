@@ -29,6 +29,30 @@ Historical migrations were not re-run. Existing counts unchanged (7 groups, 76 m
 - `PLUS_LIVE_ENABLED = false` (api/_lib/recurrente.js): PLUS checkouts return 403 in LIVE.
 - Bank transfer is enabled in code but has never been verified (Sandbox blocks it).
 
+## Pilot gate (until the first real charge is verified)
+
+- `BILLING_PILOT_GROUP_IDS` (server, enforced in `POST /api/subscriptions/checkout`) and
+  `VITE_BILLING_PILOT_GROUP_IDS` (UI tab) = `00e93596-77dd-49fc-9282-5f1c1d052cfe` (Grupo Prueba).
+- LIVE with the variable unset = nobody can buy (fail-closed). `*` opens billing to every admin.
+- Opening commercially = set both to `*` and redeploy.
+
+## Courtesy (prepared, NOT applied)
+
+`supabase/ops/courtesy_30d_historical_groups.sql` — 30 days BASIC for the 7 historical groups,
+idempotent, skips groups with a LIVE row, no fake payments. Rollback line included.
+
+## Supabase Auth URLs (owner checks in Dashboard → Authentication → URL Configuration)
+
+- Site URL: `https://f5manager.lat`
+- Redirect URLs: `https://f5manager.lat/login` (password recovery) and `https://f5manager.lat/**`
+  (Google/sign-up return to the current page: `/proof/…`, `/guest/…`, `/reserve/…`, `?group=`).
+  No `localhost`, `*.vercel.app` or other-domain entries in Production.
+
+## Deploy
+
+`scripts/release/deploy-production.sh <sha>` — clean worktree of a pushed commit, tests, preflight of
+the five Production variables, `vercel deploy --prod`.
+
 ## Rollback
 
 1. Frontend/API: `vercel rollback dpl_EHdDwHUKfTu23iCS2gZgzD7h4Qaz` (or `vercel promote` the same deployment).
