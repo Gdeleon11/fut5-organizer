@@ -73,6 +73,7 @@ function createFake({ environment = "sandbox" } = {}) {
         rec.checkouts.set(id, { id, status: "unpaid", total_in_cents: total, currency: "GTQ", live_mode: environment === "live", metadata: body.metadata, payment: null });
         return json(201, { id, checkout_url: `https://app.recurrente.com/checkout-session/${id}` });
       }
+      if (u.pathname === "/api/intents") return json(200, [...rec.intents.values()]);
       let m = u.pathname.match(/^\/api\/intents\/(.+)$/);
       if (m) return rec.intents.has(m[1]) ? json(200, rec.intents.get(m[1])) : json(404, {});
       m = u.pathname.match(/^\/api\/checkouts\/(.+)$/);
@@ -158,8 +159,8 @@ async function createCheckout(fake, { token = "tok-admin-a", groupId = GROUP_A, 
 }
 
 /** Simulates the customer paying the hosted checkout in Recurrente. */
-function addIntent(fake, id, { checkoutId = "ch_1", subId = "su_1", amount = 1000, status = "succeeded" } = {}) {
-  fake.rec.intents.set(id, { id, status, amount_in_cents: amount, currency: "GTQ", checkout: { id: checkoutId }, subscription: subId ? { id: subId } : null });
+function addIntent(fake, id, { checkoutId = "ch_1", subId = "su_1", amount = 1000, status = "succeeded", legacyId = null } = {}) {
+  fake.rec.intents.set(id, { id, legacy_id: legacyId, status, amount_in_cents: amount, currency: "GTQ", checkout: { id: checkoutId }, subscription: subId ? { id: subId } : null });
 }
 
 function payCheckout(fake, checkoutId, subId = "su_1") {
@@ -344,6 +345,35 @@ describe("POST /api/subscriptions/webhook", () => {
     const retry = await call(handler, req);
     expect(retry.statusCode).toBe(200);
     expect(retry.body.outcome).toBe("payment_applied");
+  });
+
+  it("legacy twin (payment_intent.succeeded, pa_ id) maps to the unified intent and is credited once", async () => {
+    const { fake, handler } = await paidFlow();
+    fake.rec.intents.get("in_1").legacy_id = "pa_legacy1";
+    const unified = await call(handler, signedRequest(succeeded()));
+    expect(unified.body.outcome).toBe("payment_applied");
+    const legacy = await call(handler, signedRequest({ event_type: "payment_intent.succeeded", id: "pa_legacy1", amount_in_cents: 1000, currency: "GTQ", created_at: new Date().toISOString(), subscription: { id: "su_1" } }));
+    expect(legacy.statusCode).toBe(200);
+    expect(legacy.body.outcome).toBe("payment_already_applied");
+    const calls = fake.db.rpc.filter((r) => r.fn === "apply_verified_payment");
+    expect(calls.map((c) => c.args.p_provider_payment_id)).toEqual(["in_1", "in_1"]);
+  });
+
+  it("legacy event arriving first credits under the unified id; the unified event then dedups", async () => {
+    const { fake, handler } = await paidFlow();
+    fake.rec.intents.get("in_1").legacy_id = "pa_first";
+    const legacy = await call(handler, signedRequest({ event_type: "payment_intent.succeeded", id: "pa_first", amount_in_cents: 1000, currency: "GTQ", created_at: new Date().toISOString() }));
+    expect(legacy.body.outcome).toBe("payment_applied");
+    const unified = await call(handler, signedRequest(succeeded()));
+    expect(unified.body.outcome).toBe("payment_already_applied");
+  });
+
+  it("unresolvable legacy id is acknowledged (200) without crediting", async () => {
+    const { fake, handler } = await paidFlow();
+    const res = await call(handler, signedRequest({ event_type: "payment_intent.succeeded", id: "pa_unknown", created_at: new Date().toISOString() }));
+    expect(res.statusCode).toBe(200);
+    expect(res.body.outcome).toBe("ignored_legacy_unresolved");
+    expect(fake.db.rpc).toHaveLength(0);
   });
 
   it("payment failed event is logged without activation", async () => {

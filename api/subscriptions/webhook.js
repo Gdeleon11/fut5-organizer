@@ -199,8 +199,15 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId }) {
   await fetchVerified(() => client.verifyEnvironment());
 
   // The intent must exist in Recurrente and be succeeded; links come from it,
-  // not from the payload.
-  const intent = await fetchVerified(() => client.getIntent(paymentId));
+  // not from the payload. Legacy ids (pa_…) are mapped to the unified intent,
+  // so the legacy twin of intent.succeeded dedups on the same in_ id.
+  let intent;
+  if (paymentId.startsWith("in_")) {
+    intent = await fetchVerified(() => client.getIntent(paymentId));
+  } else {
+    intent = await fetchVerified(() => client.findIntentByLegacyId(paymentId, payload.created_at));
+    if (!intent) return { outcome: "ignored_legacy_unresolved", legacyId: paymentId };
+  }
   if (intent?.status !== "succeeded") throw new WebhookReject(409, "intent_not_succeeded");
   if (intent.currency !== "GTQ") throw new WebhookReject(400, "amount_mismatch");
 

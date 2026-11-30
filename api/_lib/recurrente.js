@@ -145,6 +145,22 @@ export function createRecurrenteClient({ secretKey, mode, fetchImpl = globalThis
     getIntent(id) {
       return request("GET", `/intents/${encodeURIComponent(id)}`);
     },
+    /**
+     * Legacy events (payment_intent.*, bank_transfer_intent.*) carry the
+     * per-type id (pa_…) instead of the unified intent id (in_…). Resolve it
+     * through GET /intents in a ±15 min window around the event.
+     */
+    async findIntentByLegacyId(legacyId, aroundIso) {
+      const at = Date.parse(aroundIso || "") || Date.now();
+      const q = new URLSearchParams({
+        from_time: new Date(at - 15 * 60e3).toISOString(),
+        until_time: new Date(at + 15 * 60e3).toISOString(),
+        limit: "100",
+      });
+      const list = await request("GET", `/intents?${q}`);
+      const items = Array.isArray(list) ? list : list?.data || [];
+      return items.find((i) => i?.legacy_id === legacyId || i?.id === legacyId) || null;
+    },
     getSubscription(id) {
       return request("GET", `/subscriptions/${encodeURIComponent(id)}`);
     },
