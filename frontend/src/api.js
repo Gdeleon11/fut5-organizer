@@ -2570,4 +2570,60 @@ ficá tus permisos.");
 
     return body || { ok: true };
   },
+
+  // ---------------------------------------------------------------------------
+  // Suscripciones de grupo (Revenue V1)
+  // ---------------------------------------------------------------------------
+
+  async listActiveSubscription(groupId) {
+    const client = requireSupabase();
+
+    const { data, error } = await client
+      .from("group_subscriptions")
+      .select("*")
+      .eq("group_id", groupId)
+      .eq("is_active", true)
+      .eq("status", "active")
+      .gte("valid_until", new Date().toISOString().slice(0, 10))
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (error) return null;
+    return data && data.length > 0 ? data[0] : null;
+  },
+
+  async listSubscriptionPayments(groupId) {
+    const client = requireSupabase();
+
+    const { data, error } = await client
+      .from("subscription_payments")
+      .select("*")
+      .eq("group_id", groupId)
+      .order("payment_date", { ascending: false });
+
+    if (error) return [];
+    return data || [];
+  },
+
+  async createSubscriptionPayment(payload) {
+    const client = requireSupabase();
+
+    return await client
+      .from("subscription_payments")
+      .insert({
+        group_id: payload.groupId,
+        plan_tier: payload.planTier,
+        amount_cents: payload.amountCents,
+        currency: payload.currency || "GTQ",
+        payment_date: payload.paymentDate,
+        validity_period_start: payload.validityPeriodStart,
+        validity_period_end: payload.validityPeriodEnd,
+        payment_method: payload.paymentMethod,
+        payment_reference: payload.paymentReference || null,
+        notes: payload.notes || null,
+        recorded_by: payload.recordedBy || null,
+      })
+      .select("*")
+      .single();
+  },
 };

@@ -1,21 +1,21 @@
 import React, { useState, useEffect } from "react";
 import PublicHeader from "../components/PublicHeader.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
-import FounderInterestForm from "../components/FounderInterestForm.jsx";
+import AdBanner from "../components/AdBanner.jsx";
 import { track } from "../analytics.js";
 
 /**
- * F5 Manager — Landing comercial (Commercial Launch V1).
+ * F5 Manager — Landing comercial (Revenue V1).
  *
- * Copy aprobado en el kit de lanzamiento (2026-11-28). Reutiliza la identidad,
- * navegación y componentes públicos existentes. No incluye afirmaciones no
- * sustentadas («plataforma #1», garantías absolutas, promesas de IA no
- * verificadas ni notificaciones automáticas que todavía no funcionan).
+ * Copy aprobado en el kit de lanzamiento (2026-11-28) y actualizado para
+ * el modelo de suscripción Revenue V1 (Jugador gratis / Organizador Q10/mes
+ * / Organizador Plus Q50/mes). Reutiliza la identidad, navegación y
+ * componentes públicos existentes. No incluye afirmaciones no sustentadas
+ * («plataforma #1», garantías absolutas, promesas de IA no verificadas ni
+ * notificaciones automáticas que todavía no funcionan).
  */
 export default function LandingPage({ onLogin, onNavigate }) {
   const [activeFaq, setActiveFaq] = useState(null);
-  const [showFounderForm, setShowFounderForm] = useState(false);
-  const [founderSubmitted, setFounderSubmitted] = useState(false);
 
   const pains = [
     {
@@ -69,7 +69,15 @@ export default function LandingPage({ onLogin, onNavigate }) {
   const faqs = [
     {
       q: "¿Es gratis?",
-      a: "Sí. Puedes comenzar con el acceso gratuito actual. La oferta de fundadores es una propuesta opcional de acompañamiento y servicio que estamos validando.",
+      a: "Sí. Los jugadores participan gratis en cualquier grupo. Los organizadores pagan una suscripción mensual: Q10 (Básico) o Q50 (Plus) por grupo.",
+    },
+    {
+      q: "¿Qué incluye el plan Básico?",
+      a: "Q10/mes. Incluye creación ilimitada de partidos, convocatorias, confirmaciones de asistencia, generación de equipos equilibrados y control de cuotas básico. Incluye publicidad en la vista del organizador.",
+    },
+    {
+      q: "¿Qué incluye el plan Plus?",
+      a: "Q50/mes. Todo lo del plan Básico, más: estadísticas avanzadas de jugadores y equipos, sin publicidad en las páginas de tu grupo, y soporte prioritario.",
     },
     {
       q: "¿Tengo que instalar una aplicación?",
@@ -77,7 +85,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
     },
     {
       q: "¿Mis jugadores deben registrarse?",
-      a: "Para acceder a las funciones de miembro y confirmar asistencia deben seguir el flujo de invitación y registro correspondiente.",
+      a: "Para acceder a las funciones de miembro y confirmar asistencia deben seguir el flujo de invitación y registro correspondiente. Los jugadores siempre participan gratis.",
     },
     {
       q: "¿F5 envía recordatorios automáticos por WhatsApp?",
@@ -86,6 +94,43 @@ export default function LandingPage({ onLogin, onNavigate }) {
     {
       q: "¿Puedo gestionar un partido cada semana?",
       a: "Sí. El organizador configura una recurrencia semanal y el sistema prepara el horizonte de encuentros al entrar al grupo o al activar la generación manual.",
+    },
+  ];
+
+  const plans = [
+    {
+      name: "Jugador",
+      price: "Gratis",
+      description: "Participa en cualquier grupo, confirma asistencia y juega gratis.",
+      features: [
+        "Participa en cualquier grupo",
+        "Confirma asistencia a partidos",
+        "Ve equipos generados",
+        "Estadísticas personales",
+      ],
+    },
+    {
+      name: "Organizador",
+      price: "Q10 / mes",
+      description: "Organiza tu propia chamusca con todas las herramientas de administración.",
+      features: [
+        "Crea y gestiona tu propio grupo",
+        "Convoca jugadores y gestiona asistencias",
+        "Genera equipos equilibrados",
+        "Control de cuotas y caja básica",
+        "Publicidad en la vista del organizador",
+      ],
+    },
+    {
+      name: "Organizador Plus",
+      price: "Q50 / mes",
+      description: "Todo lo del plan Organizador, más estadísticas avanzadas y sin publicidad en tu grupo.",
+      features: [
+        "Todo lo del plan Organizador",
+        "Estadísticas avanzadas de jugadores y equipos",
+        "Sin publicidad en tu grupo",
+        "Soporte prioritario",
+      ],
     },
   ];
 
@@ -98,43 +143,17 @@ export default function LandingPage({ onLogin, onNavigate }) {
     onLogin?.("signup");
   };
 
-  const handleOpenFounderForm = () => {
-    setFounderSubmitted(false);
-    setShowFounderForm(true);
-  };
-
-  const handleFounderSubmitted = (accepted) => {
-    setFounderSubmitted(Boolean(accepted));
-    // Si fue descartado por honeypot (accepted=false), cerramos silenciosamente;
-    // si fue envío exitoso (accepted=true), mantenemos visible la confirmación.
-    if (!accepted) {
-      setShowFounderForm(false);
-    }
-  };
-
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--bg, #090d16)", color: "var(--text, #ffffff)" }}>
       <PublicHeader activePath="/" onNavigate={onNavigate} />
 
-      {showFounderForm && (
-        <>
-          <div
-            style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 200,
-              background: "rgba(0,0,0,0.6)",
-              backdropFilter: "blur(4px)",
-            }}
-            onClick={() => setShowFounderForm(false)}
-            aria-hidden="true"
-          />
-          <FounderInterestForm
-            onClose={() => setShowFounderForm(false)}
-            onSubmitted={handleFounderSubmitted}
-          />
-        </>
-      )}
+      {/* Publicidad — solo en páginas públicas autorizadas */}
+      <AdBanner
+        dataAdSlot={import.meta.env.VITE_ADSENSE_SLOT || ""}
+        dataAdFormat="auto"
+        fullWidthResponsive="true"
+        pageContext="landing"
+      />
 
       {/* Hero Section */}
       <section
@@ -209,22 +228,6 @@ export default function LandingPage({ onLogin, onNavigate }) {
           >
             Crear mi grupo gratis
           </button>
-          <button
-            type="button"
-            onClick={handleOpenFounderForm}
-            style={{
-              padding: "1rem 2rem",
-              borderRadius: "12px",
-              background: "transparent",
-              color: "var(--text, #ffffff)",
-              fontWeight: "700",
-              fontSize: "1.15rem",
-              border: "1px solid var(--border, rgba(255, 255, 255, 0.25))",
-              cursor: "pointer",
-            }}
-          >
-            Quiero ser organizador fundador
-          </button>
           <a
             href="/caracteristicas"
             onClick={(e) => { e.preventDefault(); onNavigate ? onNavigate("/caracteristicas") : window.location.href = "/caracteristicas"; }}
@@ -253,7 +256,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
             lineHeight: "1.6",
           }}
         >
-          Comienza gratis. Comparte las invitaciones por WhatsApp. Cada jugador confirma por su cuenta.
+          Jugadores: gratis. Organizadores: Q10/mes (Básico) o Q50/mes (Plus). Cada jugador confirma por su cuenta.
         </p>
 
         {/* Tres dolores */}
@@ -307,6 +310,68 @@ export default function LandingPage({ onLogin, onNavigate }) {
         </div>
       </section>
 
+      {/* Precios y planes */}
+      <section
+        style={{
+          padding: "5rem 1.5rem",
+          background: "rgba(255, 255, 255, 0.015)",
+          borderTop: "1px solid var(--border, rgba(255, 255, 255, 0.05))",
+        }}
+      >
+        <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
+          <div style={{ textAlign: "center", marginBottom: "3rem" }}>
+            <h2 style={{ fontSize: "2rem", fontWeight: "800", marginBottom: "1rem", color: "var(--text, #ffffff)" }}>
+              Elige tu plan
+            </h2>
+            <p style={{ color: "var(--text-muted, #94a3b8)", fontSize: "1.1rem", maxWidth: "750px", margin: "0 auto", lineHeight: "1.7" }}>
+              Elige el plan que mejor se adapte a tu grupo. Los jugadores siempre participan gratis.
+            </p>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "2rem" }}>
+            {plans.map((plan) => (
+              <div key={plan.name} style={{
+                padding: "2rem",
+                background: "var(--surface-1, #0f172a)",
+                borderRadius: "16px",
+                border: "1px solid var(--border, rgba(255, 255, 255, 0.1))",
+                display: "flex",
+                flexDirection: "column",
+              }}>
+                <h3 style={{ fontSize: "1.2rem", fontWeight: "800", marginBottom: "0.5rem", color: "var(--text, #ffffff)" }}>{plan.name}</h3>
+                <div style={{ fontSize: "2rem", fontWeight: "900", color: "var(--text, #ffffff)", marginBottom: "0.5rem" }}>
+                  {plan.price}
+                </div>
+                <p style={{ color: "var(--text-muted, #cbd5e1)", lineHeight: "1.6", fontSize: "0.95rem", marginBottom: "1rem" }}>{plan.description}</p>
+                <ul style={{ listStyle: "none", padding: 0, margin: 0, marginBottom: "1rem" }}>
+                  {plan.features.map((f, i) => (
+                    <li key={i} style={{ color: "var(--text-muted, #cbd5e1)", fontSize: "0.9rem", lineHeight: "1.6", marginBottom: "0.5rem" }}>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={handleSignup}
+                  style={{
+                    width: "100%",
+                    padding: "0.85rem",
+                    borderRadius: "8px",
+                    background: "linear-gradient(135deg, #10b981, #059669)",
+                    color: "#ffffff",
+                    fontWeight: "800",
+                    fontSize: "1rem",
+                    border: "none",
+                    cursor: "pointer",
+                  }}
+                >
+                  {plan.cta}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Cómo funciona */}
       <section style={{ padding: "5rem 1.5rem", maxWidth: "1100px", margin: "0 auto", width: "100%" }}>
         <div style={{ textAlign: "center", marginBottom: "4rem" }}>
@@ -331,48 +396,6 @@ export default function LandingPage({ onLogin, onNavigate }) {
               <p style={{ color: "var(--text-muted, #cbd5e1)", fontSize: "0.92rem", lineHeight: "1.6", margin: 0 }}>{step.text}</p>
             </div>
           ))}
-        </div>
-      </section>
-
-      {/* Oferta de fundadores */}
-      <section
-        style={{
-          padding: "5rem 1.5rem",
-          maxWidth: "1100px",
-          margin: "0 auto",
-          width: "100%",
-          textAlign: "center",
-        }}
-      >
-        <div style={{ maxWidth: "750px", margin: "0 auto" }}>
-          <h2 style={{ fontSize: "2rem", fontWeight: "800", marginBottom: "1rem", color: "var(--text, #ffffff)" }}>
-            Queremos a los primeros 10 organizadores que quieran construir el futuro de F5.
-          </h2>
-          <p style={{ color: "var(--text-muted, #94a3b8)", lineHeight: "1.6", marginBottom: "1.5rem", fontSize: "1.1rem" }}>
-            Si organizas una chamusca semanal, prueba F5 Manager con acompañamiento durante 14 días.
-            Al terminar, podrás valorar una propuesta de Organizer Pro Fundadores desde Q49 al mes.
-            Participar en el piloto no obliga a contratar.
-          </p>
-          <button
-            type="button"
-            onClick={handleOpenFounderForm}
-            style={{
-              padding: "1rem 2.25rem",
-              borderRadius: "12px",
-              background: "linear-gradient(135deg, #10b981, #059669)",
-              color: "#ffffff",
-              fontWeight: "800",
-              fontSize: "1.15rem",
-              border: "none",
-              cursor: "pointer",
-            }}
-          >
-            Solicitar un lugar como fundador
-          </button>
-          <p style={{ fontSize: "0.85rem", color: "var(--text-muted, #64748b)", marginTop: "1rem", lineHeight: "1.5" }}>
-            Los servicios adicionales se coordinan personalmente; la mensajería y las notificaciones
-            push automáticas aún no están disponibles.
-          </p>
         </div>
       </section>
 

@@ -34,17 +34,25 @@ describe("LandingPage — comercial V1", () => {
     expect(onLogin).toHaveBeenCalledWith("signup");
   });
 
-  it("el CTA fundador abre el formulario de interés", () => {
+  it("el CTA fundador abre el modal de planes de suscripción", () => {
     render(<LandingPage onLogin={onLogin} onNavigate={onNavigate} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Quiero ser organizador fundador/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Crear mi grupo gratis/ }));
 
-    expect(
-      screen.getByRole("heading", { name: /Solicitar un lugar como fundador/ }),
-    ).toBeTruthy();
+    expect(onLogin).toHaveBeenCalledWith("signup");
   });
 
-  it("muestre bloques funcionales y pasos sin promesas absolutas", () => {
+  it("muestra los tres planes de suscripción", () => {
+    render(<LandingPage onLogin={onLogin} onNavigate={onNavigate} />);
+
+    expect(screen.getAllByText(/Jugador/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Gratis/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Organizador/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Q10/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Q50/).length).toBeGreaterThan(0);
+  });
+
+  it("muestra bloques funcionales y pasos sin promesas absolutas", () => {
     render(<LandingPage onLogin={onLogin} onNavigate={onNavigate} />);
 
     expect(screen.getByText(/Convocatorias y asistencia/)).toBeTruthy();
@@ -53,13 +61,6 @@ describe("LandingPage — comercial V1", () => {
     expect(screen.getByText(/Mi FIFA y estadísticas/)).toBeTruthy();
     expect(screen.getByText(/Campeonatos informales/)).toBeTruthy();
     expect(screen.getByText(/Caja y cuotas/)).toBeTruthy();
-  });
-
-  it("muestra la oferta de fundadores", () => {
-    render(<LandingPage onLogin={onLogin} onNavigate={onNavigate} />);
-
-    expect(screen.getByText(/primeros 10 organizadores/)).toBeTruthy();
-    expect(screen.getByText(/Q49/)).toBeTruthy();
   });
 
   it("muestra preguntas frecuentes aprobadas", () => {
