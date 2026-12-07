@@ -11,6 +11,9 @@ import "./admin.css";
 import "./radar.css";
 import App from "./App.jsx";
 import { AppearanceProvider } from "./appearance/AppearanceProvider.jsx";
+import { initGa4 } from "./ga4.js";
+
+initGa4();
 
 // DEV-only states gallery (QA/screenshots). Dead-code-eliminated in production builds.
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has("f5-match-demo");
@@ -27,7 +30,9 @@ createRoot(document.getElementById("root")).render(
           <DevGallery />
         </React.Suspense>
       ) : (
-        <App />
+        <React.Suspense fallback={<div style={{ minHeight: "100vh", background: "var(--bg, #090d16)" }} />}>
+          <App />
+        </React.Suspense>
       )}
     </AppearanceProvider>
   </React.StrictMode>,

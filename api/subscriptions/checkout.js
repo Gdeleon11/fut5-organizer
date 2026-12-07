@@ -114,12 +114,23 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
         status: "pending",
       });
 
+      const attr = body.attribution && typeof body.attribution === "object" ? body.attribution : null;
+      const safeMetaVal = (v) => (typeof v === "string" ? v.trim().slice(0, 64) : "");
+      const gaClientId = safeMetaVal(attr?.gaClientId);
+      const utmSource = safeMetaVal(attr?.utmSource);
+      const utmMedium = safeMetaVal(attr?.utmMedium);
+      const utmCampaign = safeMetaVal(attr?.utmCampaign);
+
       const metadata = {
         f5_checkout_id: row.id,
         group_id: groupId,
         plan_tier: price.tier,
         period_months: String(price.periodMonths),
         environment: cfg.mode,
+        ...(/^\d+\.\d+$/.test(gaClientId) ? { ga_client_id: gaClientId } : {}),
+        ...(utmSource ? { utm_source: utmSource } : {}),
+        ...(utmMedium ? { utm_medium: utmMedium } : {}),
+        ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
       };
       const item = {
         name: `F5 Manager ${price.label} ${PERIOD_LABELS[price.periodMonths]} — ${groupName}`.slice(0, 120),

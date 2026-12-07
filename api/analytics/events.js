@@ -12,6 +12,8 @@ const ALLOWED_EVENTS = new Set([
   "first_player_confirmed",
   "first_match_completed",
   "founders_interest_submitted",
+  "begin_checkout",
+  "promo_redeemed",
 ]);
 
 const ALLOWED_PROPERTY_KEYS = new Set([
@@ -24,6 +26,11 @@ const ALLOWED_PROPERTY_KEYS = new Set([
   "group_size",
   "has_invite",
   "mode",
+  "currency",
+  "value",
+  "plan_tier",
+  "period_months",
+  "country_region",
 ]);
 
 const SESSION_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;

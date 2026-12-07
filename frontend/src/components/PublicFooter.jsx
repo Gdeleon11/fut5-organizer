@@ -39,7 +39,9 @@ export default function PublicFooter({ onNavigate }) {
         <div>
           <h4 style={{ color: "var(--text, #ffffff)", fontSize: "1rem", marginBottom: "1rem", fontWeight: "700" }}>Plataforma</h4>
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.6rem" }}>
-            <li><a href="/" onClick={(e) => handleLinkClick(e, "/")} style={{ color: "inherit", textDecoration: "none" }}>Inicio</a></li>
+            <li><a href="/" onClick={(e) => handleLinkClick(e, "/")} style={{ color: "inherit", textDecoration: "none" }}>Inicio (Internacional)</a></li>
+            <li><a href="/gt" onClick={(e) => handleLinkClick(e, "/gt")} style={{ color: "inherit", textDecoration: "none" }}>Guatemala (Chamuscas)</a></li>
+            <li><a href="/sv" onClick={(e) => handleLinkClick(e, "/sv")} style={{ color: "inherit", textDecoration: "none" }}>El Salvador (Mascones)</a></li>
             <li><a href="/caracteristicas" onClick={(e) => handleLinkClick(e, "/caracteristicas")} style={{ color: "inherit", textDecoration: "none" }}>Características</a></li>
             <li><a href="/nosotros" onClick={(e) => handleLinkClick(e, "/nosotros")} style={{ color: "inherit", textDecoration: "none" }}>Sobre Nosotros</a></li>
             <li><a href="/faq" onClick={(e) => handleLinkClick(e, "/faq")} style={{ color: "inherit", textDecoration: "none" }}>Preguntas Frecuentes</a></li>

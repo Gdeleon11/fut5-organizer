@@ -2,6 +2,8 @@
 
 User-agent: *
 Allow: /
+Allow: /gt
+Allow: /sv
 Allow: /blog
 Allow: /blog/*
 Allow: /nosotros
@@ -10,18 +12,24 @@ Allow: /faq
 Allow: /privacidad
 Allow: /terminos
 Allow: /contacto
-Allow: /login
 
-# Prevent indexing of private app routes
+# Prevent indexing of private app, auth and API routes
+Disallow: /login
 Disallow: /partidos
 Disallow: /equipo
 Disallow: /estadisticas
 Disallow: /cobros-caja
 Disallow: /perfil
+Disallow: /apariencia
 Disallow: /grupos
 Disallow: /reservas
 Disallow: /jugadores
 Disallow: /torneos
+Disallow: /radar
+Disallow: /proof
+Disallow: /guest
+Disallow: /reserve
+Disallow: /api/
 
 User-agent: Mediapartners-Google
 Allow: /

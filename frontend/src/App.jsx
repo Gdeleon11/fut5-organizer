@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, CalendarHeart, Home, Users, CreditCard, Shield, Trophy, UserCircle, BookOpen, Palette, Radar as RadarIcon } from "lucide-react";
 import { api } from "./api.js";
 import SectionHero from "./components/SectionHero.jsx";
@@ -17,37 +17,39 @@ function billingVisibleForGroup(groupId) {
   return BILLING_PILOT.split(",").map((v) => v.trim().toLowerCase()).includes(String(groupId).toLowerCase());
 }
 
-import PostMatchSurveyModal from "./components/PostMatchSurveyModal.jsx";
-import AuthScreen from "./pages/AuthScreen.jsx";
-import GroupOnboardingPage from "./pages/GroupOnboardingPage.jsx";
-import GroupsPage from "./pages/GroupsPage.jsx";
-import MatchDetail from "./pages/MatchDetail.jsx";
-import MatchesPage from "./pages/MatchesPage.jsx";
-import ProofUploadPage from "./pages/ProofUploadPage.jsx";
-import GuestRegisterPage from "./pages/GuestRegisterPage.jsx";
-import CourtReservationPage from "./pages/CourtReservationPage.jsx";
-import ReservePage from "./pages/ReservePage.jsx";
-import SimPage from "./pages/SimPage.jsx";
-import TeamPage from "./pages/TeamPage.jsx";
-import TournamentPage from "./pages/TournamentPage.jsx";
-import RadarPage from "./pages/RadarPage.jsx";
-import RadarAdminPanel from "./components/radar/RadarAdminPanel.jsx";
+const PostMatchSurveyModal = lazy(() => import("./components/PostMatchSurveyModal.jsx"));
+const AuthScreen = lazy(() => import("./pages/AuthScreen.jsx"));
+const GroupOnboardingPage = lazy(() => import("./pages/GroupOnboardingPage.jsx"));
+const GroupsPage = lazy(() => import("./pages/GroupsPage.jsx"));
+const MatchDetail = lazy(() => import("./pages/MatchDetail.jsx"));
+const MatchesPage = lazy(() => import("./pages/MatchesPage.jsx"));
+const ProofUploadPage = lazy(() => import("./pages/ProofUploadPage.jsx"));
+const GuestRegisterPage = lazy(() => import("./pages/GuestRegisterPage.jsx"));
+const CourtReservationPage = lazy(() => import("./pages/CourtReservationPage.jsx"));
+const ReservePage = lazy(() => import("./pages/ReservePage.jsx"));
+const SimPage = lazy(() => import("./pages/SimPage.jsx"));
+const TeamPage = lazy(() => import("./pages/TeamPage.jsx"));
+const TournamentPage = lazy(() => import("./pages/TournamentPage.jsx"));
+const RadarPage = lazy(() => import("./pages/RadarPage.jsx"));
+const RadarAdminPanel = lazy(() => import("./components/radar/RadarAdminPanel.jsx"));
 import NotificationBell from "./components/radar/NotificationBell.jsx";
-import RadarSettingsCard from "./components/radar/RadarSettingsCard.jsx";
+const RadarSettingsCard = lazy(() => import("./components/radar/RadarSettingsCard.jsx"));
 import { fillTeamProfiles, radarProfiles } from "./radar/radarModel.js";
-import LeaderboardPage from "./pages/LeaderboardPage.jsx";
-import CashierPage from "./pages/CashierPage.jsx";
-import PlayersPage from "./pages/PlayersPage.jsx";
-import MyFifaCardPage from "./pages/MyFifaCardPage.jsx";
-import ProfileForm from "./pages/ProfileForm.jsx";
-import AppearanceSettings from "./components/AppearanceSettings.jsx";
+const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage.jsx"));
+const CashierPage = lazy(() => import("./pages/CashierPage.jsx"));
+const PlayersPage = lazy(() => import("./pages/PlayersPage.jsx"));
+const MyFifaCardPage = lazy(() => import("./pages/MyFifaCardPage.jsx"));
+const ProfileForm = lazy(() => import("./pages/ProfileForm.jsx"));
+const AppearanceSettings = lazy(() => import("./components/AppearanceSettings.jsx"));
 import LandingPage from "./pages/LandingPage.jsx";
-import BlogPage from "./pages/BlogPage.jsx";
-import BlogPostPage from "./pages/BlogPostPage.jsx";
-import AboutPage from "./pages/AboutPage.jsx";
-import FeaturesPage from "./pages/FeaturesPage.jsx";
-import FaqPage from "./pages/FaqPage.jsx";
+const BlogPage = lazy(() => import("./pages/BlogPage.jsx"));
+const BlogPostPage = lazy(() => import("./pages/BlogPostPage.jsx"));
+const AboutPage = lazy(() => import("./pages/AboutPage.jsx"));
+const FeaturesPage = lazy(() => import("./pages/FeaturesPage.jsx"));
+const FaqPage = lazy(() => import("./pages/FaqPage.jsx"));
 import { PrivacyPage, TermsPage, ContactPage } from "./pages/LegalPages.jsx";
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage.jsx"));
+import { useRouteSeo } from "./seo/useRouteSeo.js";
 import { hasSupabaseConfig, supabase } from "./supabaseClient.js";
 import { activeReservationStatus, canUseReservationAssistant } from "./reservationAssistant.js";
 import { canAccessMatch, collectGroupTags } from "./tags.js";
@@ -92,6 +94,8 @@ const PAGE_PATHS = {
   tournaments: "/torneos",
   radar: "/radar",
   landing: "/",
+  "landing-gt": "/gt",
+  "landing-sv": "/sv",
   blog: "/blog",
   nosotros: "/nosotros",
   caracteristicas: "/caracteristicas",
@@ -133,7 +137,7 @@ function routeFromLocation() {
     return { page: legacyMappings[path], matchId: null, slug: null };
   }
 
-  return { page: PATH_PAGES[path] || "landing", matchId: null, slug: null };
+  return { page: PATH_PAGES[path] || "not-found", matchId: null, slug: null };
 }
 
 function urlForPage(page, matchId, groupId) {
@@ -159,6 +163,12 @@ export default function App() {
   const { design: appearanceDesign } = useAppearance();
   const [selectedMatchId, setSelectedMatchId] = useState(initialRoute.matchId);
   const [selectedBlogSlug, setSelectedBlogSlug] = useState(initialRoute.slug || "");
+
+  const currentSeoPath =
+    page === "blog-post" && selectedBlogSlug
+      ? `/blog/${selectedBlogSlug}`
+      : PAGE_PATHS[page] || (typeof window !== "undefined" ? window.location.pathname : "/");
+  useRouteSeo(currentSeoPath);
   const [matches, setMatches] = useState([]);
   const [profiles, setProfiles] = useState([]);
   const [ratings, setRatings] = useState([]);
@@ -2275,16 +2285,17 @@ export default function App() {
       return;
     }
 
-    const pageKey = PATH_PAGES[cleanPath] || "landing";
+    const pageKey = PATH_PAGES[cleanPath] || "not-found";
     setPage(pageKey);
   }
 
   // Logged-in users on /login or / go to the app (previously "/" rendered an empty workspace).
-  if (session && !isDemoMode && (page === "auth" || page === "landing")) {
+  if (session && !isDemoMode && (page === "auth" || page === "landing" || page === "landing-gt" || page === "landing-sv")) {
     return <StartupState phase="redirect" />;
   }
 
   if (!session && !isDemoMode) {
+    if (page === "not-found") return <NotFoundPage onNavigate={handlePublicNavigate} />;
     if (page === "blog-post") return <> <BlogPostPage slug={selectedBlogSlug} onNavigate={handlePublicNavigate} /> <AdBanner sticky={true} pageContext="blog-post" /> </>;
     if (page === "blog") return <> <BlogPage onNavigate={handlePublicNavigate} /> <AdBanner sticky={true} pageContext="blog" /> </>;
     if (page === "nosotros") return <> <AboutPage onNavigate={handlePublicNavigate} /> <AdBanner sticky={true} pageContext="nosotros" /> </>;
@@ -2293,10 +2304,12 @@ export default function App() {
     if (page === "privacy") return <PrivacyPage onNavigate={handlePublicNavigate} />;
     if (page === "terms") return <TermsPage onNavigate={handlePublicNavigate} />;
     if (page === "contact") return <ContactPage onNavigate={handlePublicNavigate} />;
-    if (page === "landing" || page === "/") {
+    if (page === "landing" || page === "landing-gt" || page === "landing-sv" || page === "/") {
+      const region = page === "landing-gt" ? "gt" : page === "landing-sv" ? "sv" : "intl";
       return (
         <>
-          <LandingPage 
+          <LandingPage
+            region={region}
             onLogin={(mode) => {
               setPage("auth");
               window.history.pushState({}, "", mode === "signup" ? "/login?modo=registro" : "/login");
@@ -2314,6 +2327,7 @@ export default function App() {
   }
 
   // If a logged-in user explicitly visits a public page, show it
+  if (page === "not-found") return <NotFoundPage onNavigate={handlePublicNavigate} />;
   if (page === "blog-post") return <> <BlogPostPage slug={selectedBlogSlug} onNavigate={handlePublicNavigate} /> <AdBanner sticky={true} pageContext="blog-post" /> </>;
   if (page === "blog") return <> <BlogPage onNavigate={handlePublicNavigate} /> <AdBanner sticky={true} pageContext="blog" /> </>;
   if (page === "nosotros") return <> <AboutPage onNavigate={handlePublicNavigate} /> <AdBanner sticky={true} pageContext="nosotros" /> </>;

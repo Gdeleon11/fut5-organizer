@@ -2657,8 +2657,14 @@ ficá tus permisos.");
   // El navegador nunca ve llaves ni acredita pagos.
   // ---------------------------------------------------------------------------
 
-  async createSubscriptionCheckout({ groupId, planTier, periodMonths, method = "card" }) {
-    return billingRequest("/api/subscriptions/checkout", { groupId, planTier, periodMonths, method });
+  async createSubscriptionCheckout({ groupId, planTier, periodMonths, method = "card", attribution = null }) {
+    return billingRequest("/api/subscriptions/checkout", {
+      groupId,
+      planTier,
+      periodMonths,
+      method,
+      ...(attribution ? { attribution } : {}),
+    });
   },
 
   async scheduleSubscriptionPeriod(groupId, periodMonths) {

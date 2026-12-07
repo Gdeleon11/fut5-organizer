@@ -19,6 +19,7 @@ import {
   supabaseConfig,
   verifySvixSignature,
 } from "../_lib/recurrente.js";
+import { sendVerifiedPurchaseToGa4 } from "../_lib/ga4Measurement.js";
 
 const MAX_BODY_BYTES = 256 * 1024;
 
@@ -139,7 +140,7 @@ export function createWebhookHandler({ fetchImpl = globalThis.fetch, env = proce
     let result;
     try {
       if (PAYMENT_SUCCEEDED.has(eventType)) {
-        result = await handlePaymentSucceeded({ payload, client, rest, cfg, svixId });
+        result = await handlePaymentSucceeded({ payload, client, rest, cfg, svixId, env, fetchImpl });
       } else if (PAYMENT_FAILED.has(eventType)) {
         result = { outcome: "payment_failed", detail: payload?.details?.failure_reason || null };
       } else if (SUBSCRIPTION_EVENTS.has(eventType)) {
@@ -192,7 +193,7 @@ async function loadLocalCheckout(rest, providerCheckoutId) {
   return Array.isArray(rows) ? rows[0] || null : null;
 }
 
-async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId }) {
+async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId, env, fetchImpl }) {
   const paymentId = String(payload.id || payload.legacy_id || "");
   if (!paymentId) throw new WebhookReject(400, "missing_payment_id");
 
@@ -265,6 +266,24 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId }) {
     p_event_id: svixId,
     p_provider_fee_cents: Number.isInteger(intent.details?.fee) ? intent.details.fee : null,
   });
+
+  // GA4 Measurement Protocol: solo pagos LIVE verificados y acreditados (nunca duplicados, nunca bloquea el cobro)
+  if (!result?.duplicate && cfg.mode === "live") {
+    await sendVerifiedPurchaseToGa4({
+      env,
+      fetchImpl,
+      mode: cfg.mode,
+      isDuplicate: Boolean(result?.duplicate),
+      transactionId: intent.id || paymentId,
+      amountCents: local.amount_cents,
+      currency: local.currency || "GTQ",
+      planTier: local.plan_tier,
+      periodMonths: local.period_months ?? 1,
+      groupId: local.group_id,
+      metadata: meta,
+    });
+  }
+
   return {
     outcome: result?.duplicate ? "payment_already_applied" : "payment_applied",
     groupId: local.group_id,

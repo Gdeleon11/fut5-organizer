@@ -1,10 +1,30 @@
 {
   "buildCommand": "cd frontend && npm install && npm run build",
   "outputDirectory": "frontend/dist",
+  "cleanUrls": true,
   "rewrites": [
-    {
-      "source": "/((?!api/).*)",
-      "destination": "/index.html"
-    }
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/partidos", "destination": "/index.html" },
+    { "source": "/partidos/:id", "destination": "/index.html" },
+    { "source": "/equipo", "destination": "/index.html" },
+    { "source": "/estadisticas", "destination": "/index.html" },
+    { "source": "/cobros-caja", "destination": "/index.html" },
+    { "source": "/perfil", "destination": "/index.html" },
+    { "source": "/apariencia", "destination": "/index.html" },
+    { "source": "/grupos", "destination": "/index.html" },
+    { "source": "/reservas", "destination": "/index.html" },
+    { "source": "/jugadores", "destination": "/index.html" },
+    { "source": "/torneos", "destination": "/index.html" },
+    { "source": "/radar", "destination": "/index.html" },
+    { "source": "/proof/:id", "destination": "/index.html" },
+    { "source": "/guest/:id", "destination": "/index.html" },
+    { "source": "/reserve/:id", "destination": "/index.html" },
+    { "source": "/multas", "destination": "/index.html" },
+    { "source": "/cobros", "destination": "/index.html" },
+    { "source": "/finanzas", "destination": "/index.html" },
+    { "source": "/canchas", "destination": "/index.html" },
+    { "source": "/simular", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/index.html" },
+    { "source": "/super-admin", "destination": "/index.html" }
   ]
 }

@@ -7,6 +7,8 @@
  *   first_match_completed → founders_interest_submitted
  */
 
+import { sendGa4Event } from "./ga4.js";
+
 const ENDPOINT = "/api/analytics/events";
 const SESSION_STORAGE_KEY = "f5_analytics_session_id";
 const SESSION_DEDUPE_PREFIX = "f5_ev_sess:";
@@ -22,6 +24,8 @@ const ALLOWED_EVENTS = new Set([
   "first_player_confirmed",
   "first_match_completed",
   "founders_interest_submitted",
+  "begin_checkout",
+  "promo_redeemed",
 ]);
 
 const ALLOWED_PROPERTY_KEYS = new Set([
@@ -34,7 +38,22 @@ const ALLOWED_PROPERTY_KEYS = new Set([
   "group_size",
   "has_invite",
   "mode",
+  "currency",
+  "value",
+  "plan_tier",
+  "period_months",
+  "country_region",
 ]);
+
+const GA4_EVENT_MAP = {
+  landing_view: "landing_view",
+  signup_complete: "sign_up",
+  group_created: "group_created",
+  invite_shared: "invite_shared",
+  begin_checkout: "begin_checkout",
+  promo_redeemed: "promo_redeemed",
+  first_player_confirmed: "group_activated",
+};
 
 const EMAIL_PATTERN_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const PHONE_PATTERN_RE = /\+?\d[\d\s\-()]{6,}\d/;
@@ -206,6 +225,15 @@ function track(eventName, properties = {}, options = {}) {
     }).catch(() => {
       // No bloquear la UX por fallos de red en analítica.
     });
+  }
+
+  const ga4Name = GA4_EVENT_MAP[eventName];
+  if (ga4Name) {
+    try {
+      sendGa4Event(ga4Name, payload.properties);
+    } catch {
+      // No bloquear la UX por fallos de GA4.
+    }
   }
 
   return true;

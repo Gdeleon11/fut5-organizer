@@ -13,6 +13,7 @@ import {
   setStoredCountry,
   DEFAULT_EXPRESSION,
 } from "../locales/index.js";
+import { REGIONAL_LANDING_COPY } from "../seo/routesMeta.js";
 
 /** Total for the selected period, monthly equivalent, renewal and real savings. */
 function PlanPrice({ plan, months }) {
@@ -49,7 +50,9 @@ function PlanPrice({ plan, months }) {
  * («plataforma #1», garantías absolutas, promesas de IA no verificadas ni
  * notificaciones automáticas que todavía no funcionan).
  */
-export default function LandingPage({ onLogin, onNavigate }) {
+export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
+  const regionalCopy = REGIONAL_LANDING_COPY[region] || REGIONAL_LANDING_COPY.intl;
+  const fixedCountry = region === "gt" ? "GT" : region === "sv" ? "SV" : null;
   const [activeFaq, setActiveFaq] = useState(null);
   const [pricePeriod, setPricePeriod] = useState(1);
   const [promoCode, setPromoCode] = useState("");
@@ -57,10 +60,15 @@ export default function LandingPage({ onLogin, onNavigate }) {
   const [promoError, setPromoError] = useState(null);
   const [promoValid, setPromoValid] = useState(null);
   const [promoData, setPromoData] = useState(null);
-  const [country, setCountry] = useState(null);
-  const [countryResolved, setCountryResolved] = useState(false);
+  const [country, setCountry] = useState(fixedCountry);
+  const [countryResolved, setCountryResolved] = useState(Boolean(fixedCountry));
 
   useEffect(() => {
+    if (fixedCountry) {
+      setCountry(fixedCountry);
+      setCountryResolved(true);
+      return undefined;
+    }
     let mounted = true;
     resolveCountry().then((code) => {
       if (mounted) {
@@ -69,7 +77,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
       }
     });
     return () => { mounted = false; };
-  }, []);
+  }, [fixedCountry]);
 
   const countryExpression = country ? getCountryExpression(country) : DEFAULT_EXPRESSION;
   const countryLabel = country ? getCountryLabel(country) : "";
@@ -77,6 +85,11 @@ export default function LandingPage({ onLogin, onNavigate }) {
   function handleCountrySelect(code) {
     setStoredCountry(code);
     setCountry(code);
+    if (onNavigate) {
+      if (code === "GT" && region !== "gt") onNavigate("/gt");
+      else if (code === "SV" && region !== "sv") onNavigate("/sv");
+      else if (code === "OTHER" && region !== "intl") onNavigate("/");
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -200,8 +213,8 @@ export default function LandingPage({ onLogin, onNavigate }) {
   plans[0].cta = "Crear cuenta gratis";
 
   useEffect(() => {
-    track("landing_view", { page: "/" }, { dedupe: "session" });
-  }, []);
+    track("landing_view", { page: regionalCopy.path, country_region: region }, { dedupe: "session" });
+  }, [regionalCopy.path, region]);
 
   const handleSignup = () => {
     track("signup_start", { source: "landing_hero" }, { dedupe: "session" });
@@ -232,7 +245,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--bg, #090d16)", color: "var(--text, #ffffff)" }}>
-      <PublicHeader activePath="/" onNavigate={onNavigate} />
+      <PublicHeader activePath={regionalCopy.path} onNavigate={onNavigate} />
 
       {/* Publicidad — solo en páginas públicas autorizadas */}
       <AdBanner
@@ -296,7 +309,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
             marginBottom: "1.5rem",
           }}
         >
-          Fútbol 5 entre amigos, organizado de verdad. {countryResolved && countryExpression !== DEFAULT_EXPRESSION && `— En ${countryLabel} se dice "${countryExpression}".`}
+          {regionalCopy.eyebrow} {region === "intl" && countryResolved && countryExpression !== DEFAULT_EXPRESSION && `— En ${countryLabel} se dice "${countryExpression}".`}
         </div>
 
         <h1
@@ -309,7 +322,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
             color: "#ffffff",
           }}
         >
-          Menos mensajes. Más fútbol.
+          {regionalCopy.h1}
         </h1>
 
         <p
@@ -317,13 +330,22 @@ export default function LandingPage({ onLogin, onNavigate }) {
             fontSize: "1.25rem",
             color: "var(--text-muted, #94a3b8)",
             maxWidth: "800px",
-            margin: "0 auto 2.5rem",
+            margin: "0 auto 1.25rem",
             lineHeight: "1.7",
           }}
         >
-          Convoca a tu grupo, confirma quién juega, arma equipos equilibrados y lleva resultados,
-          cuotas y estadísticas desde un solo lugar. Sin perseguir respuestas entre cien mensajes
-          de WhatsApp.
+          {regionalCopy.subtitle}
+        </p>
+
+        <p
+          style={{
+            fontSize: "0.95rem",
+            color: "var(--primary, #10b981)",
+            fontWeight: 700,
+            margin: "0 auto 2.25rem",
+          }}
+        >
+          {regionalCopy.localNote}
         </p>
 
         <div style={{ display: "flex", justifyContent: "center", gap: "1rem", flexWrap: "wrap", marginBottom: "3rem" }}>

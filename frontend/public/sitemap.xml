@@ -1,87 +1,163 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://f5manager.lat/</loc>
-    <lastmod>2026-07-28</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="es" href="https://f5manager.lat/" />
+    <xhtml:link rel="alternate" hreflang="es-419" href="https://f5manager.lat/" />
+    <xhtml:link rel="alternate" hreflang="es-GT" href="https://f5manager.lat/gt" />
+    <xhtml:link rel="alternate" hreflang="es-SV" href="https://f5manager.lat/sv" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://f5manager.lat/" />
   </url>
   <url>
-    <loc>https://f5manager.lat/blog</loc>
-    <lastmod>2026-07-28</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
+    <loc>https://f5manager.lat/gt</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+    <xhtml:link rel="alternate" hreflang="es" href="https://f5manager.lat/" />
+    <xhtml:link rel="alternate" hreflang="es-419" href="https://f5manager.lat/" />
+    <xhtml:link rel="alternate" hreflang="es-GT" href="https://f5manager.lat/gt" />
+    <xhtml:link rel="alternate" hreflang="es-SV" href="https://f5manager.lat/sv" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://f5manager.lat/" />
   </url>
   <url>
-    <loc>https://f5manager.lat/blog/guia-organizar-partidos-futbol-5</loc>
-    <lastmod>2026-07-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://f5manager.lat/blog/algoritmo-ia-balancear-equipos</loc>
-    <lastmod>2026-07-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://f5manager.lat/blog/gestion-caja-multas-futbol-amateur</loc>
-    <lastmod>2026-07-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://f5manager.lat/blog/nutricion-hidratacion-futbol-5</loc>
-    <lastmod>2026-07-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://f5manager.lat/blog/reglamento-oficial-futbol-5-chamuscas</loc>
-    <lastmod>2026-07-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://f5manager.lat/blog/sistema-calificacion-jugadores-fifa-cards</loc>
-    <lastmod>2026-07-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://f5manager.lat/sv</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+    <xhtml:link rel="alternate" hreflang="es" href="https://f5manager.lat/" />
+    <xhtml:link rel="alternate" hreflang="es-419" href="https://f5manager.lat/" />
+    <xhtml:link rel="alternate" hreflang="es-GT" href="https://f5manager.lat/gt" />
+    <xhtml:link rel="alternate" hreflang="es-SV" href="https://f5manager.lat/sv" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://f5manager.lat/" />
   </url>
   <url>
     <loc>https://f5manager.lat/caracteristicas</loc>
-    <lastmod>2026-07-28</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
     <loc>https://f5manager.lat/nosotros</loc>
-    <lastmod>2026-07-28</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://f5manager.lat/faq</loc>
-    <lastmod>2026-07-28</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.75</priority>
   </url>
   <url>
     <loc>https://f5manager.lat/privacidad</loc>
-    <lastmod>2026-07-28</lastmod>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>yearly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.4</priority>
   </url>
   <url>
     <loc>https://f5manager.lat/terminos</loc>
-    <lastmod>2026-07-28</lastmod>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/contacto</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://f5manager.lat/contacto</loc>
-    <lastmod>2026-07-28</lastmod>
-    <changefreq>yearly</changefreq>
-    <priority>0.5</priority>
+    <loc>https://f5manager.lat/blog/guia-organizar-partidos-futbol-5</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/algoritmo-ia-balancear-equipos</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/gestion-caja-multas-futbol-amateur</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/nutricion-hidratacion-futbol-5</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/reglamento-oficial-futbol-5-chamuscas</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/sistema-calificacion-jugadores-fifa-cards</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/como-organizar-chamusca-guatemala-sin-caos</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/como-organizar-mascon-el-salvador-guia</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/generador-equipos-equilibrados-futbol-5</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/control-asistencia-futbol-5-whatsapp</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/cobro-cuotas-cancha-multas-chamusca</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/estadisticas-futbol-amateur-tarjetas-mvp</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/organizador-campeonatos-futbol-5-amigos-oficina</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://f5manager.lat/blog/mejor-app-organizar-partidos-futbol-5-sin-descargar</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>

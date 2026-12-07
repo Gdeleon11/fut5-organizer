@@ -9,6 +9,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { PERIODS, PERIOD_LABELS, addMonths, formatQ, quote } from "../billing/pricing.js";
+import { track } from "../analytics.js";
+import { getCheckoutAttributionPayload } from "../ga4.js";
 
 const PLUS_PREVIEW = import.meta.env.VITE_BILLING_PLUS_PREVIEW === "true";
 
@@ -110,7 +112,22 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
     setError("");
     setBusy(method);
     try {
-      const { checkoutUrl } = await api.createSubscriptionCheckout({ groupId, planTier: "basic", periodMonths: period, method });
+      const q = quote("basic", period);
+      track("begin_checkout", {
+        currency: "GTQ",
+        value: Math.round(q.total) / 100,
+        plan_tier: "basic",
+        period_months: period,
+        source: method,
+      });
+      const attribution = getCheckoutAttributionPayload();
+      const { checkoutUrl } = await api.createSubscriptionCheckout({
+        groupId,
+        planTier: "basic",
+        periodMonths: period,
+        method,
+        ...(attribution ? { attribution } : {}),
+      });
       window.location.assign(checkoutUrl);
     } catch (err) {
       setError(err.message);
