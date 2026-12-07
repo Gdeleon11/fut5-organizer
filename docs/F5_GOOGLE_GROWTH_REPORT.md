@@ -593,13 +593,13 @@ Verificado directamente contra Vercel CLI, bundle vivo de producción (`index-dR
 | **Disponibilidad de `F5-AMIGO30`** | **ACTIVO y DISPONIBLE** | `POST /rest/v1/rpc/validate_promo_code` (solo lectura) → `HTTP 200 {"code":"F5-AMIGO30","valid":true,"free_days":30,"plan_tier":"basic"}` |
 | **Estado de Global Ready V1 (`1beb6bd`)** | **Solo en Preview** (no desplegado en Production) | `https://f5manager.lat/api/country` → `HTTP 404` |
 
-### 11.2 Evidencia de Google (navegador autenticado del propietario)
+### 11.2 Evidencia de Google (completado en navegador autenticado del propietario)
 
-| Plataforma | Estado actual | Evidencia observada | Intervención mínima del propietario |
-|---|---|---|---|
-| **Google Search Console** | Propiedad de dominio `f5manager.lat` **creada** y guardada pendiente de verificación DNS | Propiedades previas en `guilledeleon@gmail.com`: `sc-domain:guillermodeleonletona.com`, `sc-domain:innovaigt.lat`, `https://guillermodeleonletona.vercel.app/`. Token DNS obtenido: **`google-site-verification=25EBiyNJyBo5U1YsOWoOsTZvAX9Ov8RJ2fpqZAPMfNQ`** | Agregar registro `TXT` (`@` → `google-site-verification=25EBiyNJyBo5U1YsOWoOsTZvAX9Ov8RJ2fpqZAPMfNQ`) en **Spaceship DNS** sin tocar `A` ni `CNAME`. |
-| **Google Analytics 4** | Cuenta `362980314` (`InnovaIA`) activa con propiedad `Guillermo de León` (`G-1PWCC6YM9J`). Sin propiedad `f5manager.lat` visible | El selector universal de propiedades devolvió HTTP `401` por sesión Google vencida; búsqueda `f5` sin coincidencias | Iniciar sesión/renovar sesión en `guilledeleon@gmail.com` en el panel del navegador para crear el flujo web `f5manager.lat`, obtener `G-XXXXXXXXXX` + `GA4_API_SECRET` y vincular con GSC. |
-| **Google AdSense** | Redirige a `accounts.google.com` | Bloqueado por autenticación protegida de Google | Iniciar sesión en el panel del navegador para revisar el estado definitivo de `f5manager.lat` (`pub-6167628668615065`). |
+| Plataforma | Estado final verificado | Evidencia directa |
+|---|---|---|
+| **Google Search Console** | ✅ **Verificada** (`sc-domain:f5manager.lat`) | Propiedad verificada automáticamente vía DNS. Sitemap `https://f5manager.lat/sitemap.xml` enviado (estado inicial tras envío: `No se ha podido obtener`; pendiente de nuevo rastreo). Inspección de `https://f5manager.lat/`: **Indexada** (`La URL está en Google`), último rastreo `30 nov 2026`, móvil OK, HTTPS OK, canonical `https://f5manager.lat/`. |
+| **Google Analytics 4** | ✅ **Creada, configurada y vinculada con GSC** | Propiedad **`F5 Manager`** (`567646402`) bajo cuenta `InnovaIA` (`362980314`), zona horaria Guatemala (GMT-06:00), moneda GTQ. Flujo web **`F5 Manager Web`** (`16493405365`, `https://f5manager.lat`), **Measurement ID: `G-TL1N2B0DVE`**. Secreto Measurement Protocol `f5-webhook-live` creado y guardado exclusivamente como variable privada `--sensitive` en Vercel Preview (`GA4_API_SECRET`), junto a `GA4_MEASUREMENT_ID` y `VITE_GA4_MEASUREMENT_ID`. **Vínculo GA4 ↔ Search Console:** `VINCULACIÓN CREADA` (`6 dic 2026`). |
+| **Google AdSense** | ⚠️ **`Requiere atención`** (`pub-6167628668615065`, última actualización `11 ago 2026`) | Diagnóstico definitivo del panel: (1) `Anuncios publicados por Google en pantallas sin contenido de publicadores` — **corregido en código** eliminando `adsbygoogle.js` global de `index.html` y cargándolo bajo demanda solo en `AdBanner.jsx` en páginas públicas; (2) `Contenido de bajo valor` — **atendido** con prerenderizado estático de 24 rutas + 8 artículos nuevos + formulario real en `/contacto`; (3) `ads.txt` figuraba `No encontrado` en agosto 2026 aunque hoy devuelve `HTTP 200` válido. Sin activar formatos publicitarios ni modificar BASIC/PLUS. |
 
 ### 11.3 Preview funcional y validación HTML / SEO / HTTP 404
 

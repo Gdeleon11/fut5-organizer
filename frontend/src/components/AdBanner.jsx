@@ -20,14 +20,27 @@ export default function AdBanner({
   const hasSlot = Boolean(dataAdSlot) && isAllowedPage && !adFree;
 
   useEffect(() => {
-    if (!hasSlot) return;
+    if (!hasSlot || typeof window === "undefined") return;
 
-    try {
-      if (typeof window !== "undefined" && window.adsbygoogle) {
+    const pushAd = () => {
+      try {
+        window.adsbygoogle = window.adsbygoogle || [];
         window.adsbygoogle.push({});
+      } catch (e) {
+        console.error("AdSense error:", e);
       }
-    } catch (e) {
-      console.error("AdSense error:", e);
+    };
+
+    const existing = document.querySelector('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]');
+    if (!existing) {
+      const s = document.createElement("script");
+      s.async = true;
+      s.crossOrigin = "anonymous";
+      s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(ADSENSE_CLIENT)}`;
+      s.onload = pushAd;
+      document.head.appendChild(s);
+    } else {
+      pushAd();
     }
   }, [hasSlot]);
 
