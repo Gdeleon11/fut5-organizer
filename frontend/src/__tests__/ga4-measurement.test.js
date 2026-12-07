@@ -60,6 +60,18 @@ describe("GA4 Measurement Protocol — verified purchase only", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("excludes owner internal test group (Grupo Prueba) even on live payments", async () => {
+    const fetchMock = vi.fn();
+    const res = await sendVerifiedPurchaseToGa4({
+      ...baseArgs,
+      groupId: "00e93596-77dd-49fc-9282-5f1c1d052cfe",
+      fetchImpl: fetchMock,
+    });
+    expect(res.sent).toBe(false);
+    expect(res.reason).toBe("excluded_internal_group");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("fails open and never throws when GA4 network fails", async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error("GA4 timeout"));
     const res = await sendVerifiedPurchaseToGa4({ ...baseArgs, fetchImpl: fetchMock });

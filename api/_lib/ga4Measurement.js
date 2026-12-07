@@ -13,6 +13,18 @@ import crypto from "node:crypto";
 
 const GA4_MP_ENDPOINT = "https://www.google-analytics.com/mp/collect";
 const TIMEOUT_MS = 2500;
+// Grupo Prueba del propietario: nunca contabilizar pagos de prueba internos como ventas comerciales externas.
+const DEFAULT_EXCLUDED_GROUP_IDS = ["00e93596-77dd-49fc-9282-5f1c1d052cfe"];
+
+function isExcludedGroup(env, groupId) {
+  const gid = String(groupId || "").trim().toLowerCase();
+  if (!gid) return false;
+  const raw = String(env?.GA4_EXCLUDED_GROUP_IDS || "").trim();
+  const list = raw
+    ? raw.split(",").map((v) => v.trim().toLowerCase()).filter(Boolean)
+    : DEFAULT_EXCLUDED_GROUP_IDS;
+  return list.includes(gid);
+}
 
 function fallbackClientId(groupId) {
   const hash = crypto.createHash("sha256").update(`f5_group:${String(groupId || "unknown")}`).digest();
@@ -46,6 +58,7 @@ export async function sendVerifiedPurchaseToGa4({
   try {
     if (mode !== "live") return { sent: false, reason: "non_live_environment" };
     if (isDuplicate) return { sent: false, reason: "duplicate_payment" };
+    if (isExcludedGroup(env, groupId)) return { sent: false, reason: "excluded_internal_group" };
 
     const cents = Number(amountCents);
     if (!Number.isFinite(cents) || cents <= 0) {

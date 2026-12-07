@@ -730,6 +730,9 @@ export default function App() {
       "terms",
       "contact",
       "landing",
+      "landing-gt",
+      "landing-sv",
+      "not-found",
       "auth",
     ]);
     // Wait for the real session/groups/role before deciding a role-gated page is not allowed.
@@ -752,6 +755,7 @@ export default function App() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (["/proof", "/guest", "/reserve"].some((prefix) => window.location.pathname.startsWith(prefix))) return;
+    if (["not-found", "blog-post", "landing", "landing-gt", "landing-sv"].includes(page)) return;
 
     const currentParams = new URLSearchParams(window.location.search);
     if ((currentParams.has("group") && !activeGroupId) || (currentParams.has("match") && !selectedMatchId)) {
@@ -2272,7 +2276,7 @@ export default function App() {
     return <ProofUploadPage token={proofToken} session={session} />;
   }
 
-  const isPublicRoute = ["landing", "blog", "blog-post", "nosotros", "caracteristicas", "faq", "privacy", "terms", "contact", "auth"].includes(page);
+  const isPublicRoute = ["landing", "landing-gt", "landing-sv", "not-found", "blog", "blog-post", "nosotros", "caracteristicas", "faq", "privacy", "terms", "contact", "auth"].includes(page);
 
   function handlePublicNavigate(targetPath) {
     const cleanPath = targetPath.replace(/\/+$/, "") || "/";
