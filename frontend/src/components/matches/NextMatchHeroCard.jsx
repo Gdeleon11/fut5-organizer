@@ -49,7 +49,7 @@ export function NextMatchHeroCard({
           margin: "0 0 0.35rem 0",
           letterSpacing: "-0.01em"
         }}>
-          {match.title || match.venue || "Chamuscón"}
+          {match.title || match.venue || "Partido"}
         </h2>
         <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", color: "var(--text-secondary)", fontSize: "0.88rem" }}>
           <MapPin size={16} className="f5-text-primary" />

@@ -177,7 +177,7 @@ export default function GroupsPage({
     event.preventDefault();
     setFormError("");
     if (!name.trim()) {
-      setFormError("Poné el nombre de la chamusca.");
+      setFormError("Poné el nombre del grupo de fútbol.");
       return;
     }
     await onCreateGroup(name.trim(), promoCode.trim().toUpperCase() || null);
@@ -198,7 +198,7 @@ export default function GroupsPage({
         {variant === "command" ? (
           <div className="mdc-bar">
             <h1>Grupos</h1>
-            <span className="mdc-pill"><Users size={14} aria-hidden="true" /> <b>{memberships.length}</b> chamuscas</span>
+            <span className="mdc-pill"><Users size={14} aria-hidden="true" /> <b>{memberships.length}</b> grupos</span>
             <span className="mdc-pill"><KeyRound size={14} aria-hidden="true" /> {roleLabel(myRole)}</span>
           </div>
         ) : (
@@ -206,7 +206,7 @@ export default function GroupsPage({
             <span className="mde-crumb">Administración</span>
             <h1>Grupos</h1>
             <p className="fx-ed-lede">
-              Estás en <b className="fx-lede-num">{activeMembership?.groups?.name || "tu chamusca"}</b> como <b className="fx-lede-num">{roleLabel(myRole)}</b>
+              Estás en <b className="fx-lede-num">{activeMembership?.groups?.name || "tu grupo"}</b> como <b className="fx-lede-num">{roleLabel(myRole)}</b>
             </p>
           </header>
         )}
@@ -240,15 +240,15 @@ export default function GroupsPage({
           <>
             {variant === "command" && (
               <Kpis variant="command" items={[
-                { label: "Mis chamuscas", value: memberships.length },
+                { label: "Mis grupos", value: memberships.length },
                 { label: "Donde soy admin", value: adminCount },
                 { label: "Pendientes de activación", value: memberships.filter((m) => !m.is_active).length },
               ]} />
             )}
             <div className="gr-cols">
-              <Section title="Mis chamuscas" icon={Users} aside={<span className="fx-count">{memberships.length} grupos</span>}>
+              <Section title="Mis grupos" icon={Users} aside={<span className="fx-count">{memberships.length} grupos</span>}>
                 {memberships.length === 0 ? (
-                  <Empty>Creá tu primera chamusca. Vas a ser admin de ese grupo y sus datos no se mezclarán con otros.</Empty>
+                  <Empty>Creá tu primer grupo. Vas a ser admin de ese grupo y sus datos no se mezclarán con otros.</Empty>
                 ) : (
                   <ul className={`gr-list is-${variant}`}>
                     {memberships.map((membership) => {
@@ -258,7 +258,7 @@ export default function GroupsPage({
                         <li key={membership.group_id} className={isActive ? "is-current" : ""}>
                           <span className="gr-avatar" aria-hidden="true">{(group?.name || "C").slice(0, 1).toUpperCase()}</span>
                           <span className="gr-main">
-                            <b>{group?.name || "Chamusca"}</b>
+                            <b>{group?.name || "Grupo de fútbol"}</b>
                             <small>{roleLabel(membership.role)} · {membership.is_active ? "activo" : "pendiente de activación"}</small>
                           </span>
                           {isActive ? (
@@ -275,7 +275,7 @@ export default function GroupsPage({
 
               <div className="gr-side">
                 {activeMembership?.groups && (
-                  <Section title={`Descripción · ${activeMembership.groups.name || "Chamusca"}`} icon={FileText}>
+                  <Section title={`Descripción · ${activeMembership.groups.name || "Grupo de fútbol"}`} icon={FileText}>
                     <GroupDescriptionEditor group={activeMembership.groups} isAdmin={isAdmin} onSave={(desc) => onUpdateDescription(desc)} />
                   </Section>
                 )}
@@ -287,7 +287,7 @@ export default function GroupsPage({
                   </Section>
                 )}
 
-                <Section title="Crear otra chamusca" icon={PlusCircle}>
+                <Section title="Crear otro grupo" icon={PlusCircle}>
                   <form className="form-grid md-form fx-form" onSubmit={submit} aria-label="Crear grupo">
                     {formError && <p className="form-message" role="alert">{formError}</p>}
                     <label className="md-form-wide">

@@ -25,7 +25,7 @@ export const CAPABILITIES = [
   ["Reservas", "Crear delegaciones de cancha y subir comprobante de las asignadas a mí", "player"],
   ["Reservas", "Gestionar reservas asistidas de todo el grupo y editar sedes", "admin"],
   ["Reservas", "Eliminar reservas pendientes", "super_admin"],
-  ["Grupo", "Cambiar de grupo y crear una chamusca nueva", "player"],
+  ["Grupo", "Cambiar de grupo y crear un grupo nuevo", "player"],
   ["Grupo", "Editar la descripción y compartir la invitación", "admin"],
   ["Grupo", "Nombrar administradores (Mi FIFA → Roles)", "admin"],
   ["Torneos", "Crear torneos, equipos, calendario y cargar resultados", "super_admin"],

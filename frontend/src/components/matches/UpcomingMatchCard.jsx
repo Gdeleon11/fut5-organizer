@@ -34,7 +34,7 @@ export function UpcomingMatchCard({
           margin: "0 0 0.5rem 0",
           lineHeight: "1.3"
         }}>
-          {match.title || match.venue || "Chamuscón"}
+          {match.title || match.venue || "Partido"}
         </h3>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", fontSize: "0.82rem", color: "var(--text-secondary)", marginBottom: "1rem" }}>

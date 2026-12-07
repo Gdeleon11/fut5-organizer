@@ -220,6 +220,15 @@ describe("Recurring Matchday — zona horaria America/Guatemala", () => {
 /* ------------------------------------------------------------------ */
 
 describe("generateUpcomingRecurringMatches — generación completa", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T10:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("genera cuatro semanas consecutivas de una recurrencia activa", async () => {
     const rec = makeRecurring({ day_of_week: 3 }); // miércoles
     stored.recurring_matches.push(rec);

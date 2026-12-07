@@ -129,7 +129,7 @@ export default function RecurringConfig({ groupId, isAdmin = false, onNotice, on
 
   return (
     <section className="recurring-config" aria-label="Partidos recurrentes">
-      <SectionHeader title="Partidos recurrentes" subtitle="Configurá tu chamusca semanal una sola vez (horizonte de 4 semanas)." />
+      <SectionHeader title="Partidos recurrentes" subtitle="Configurá tu grupo de fútbol semanal una sola vez (horizonte de 4 semanas)." />
       {error && <div className="alert error" role="alert">{error}</div>}
       {notice && <div className="alert success" role="status">{notice}</div>}
 

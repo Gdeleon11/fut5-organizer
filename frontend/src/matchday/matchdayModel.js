@@ -25,7 +25,7 @@ export function matchCapacity(match) {
 }
 
 export function matchTitle(match) {
-  return match?.title || match?.venue || "Chamuscón";
+  return match?.title || match?.venue || "Partido";
 }
 
 /** Date pieces for typographic layouts. `whenTag` is relative (HOY / MAÑANA / EN N DÍAS). */

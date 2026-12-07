@@ -20,7 +20,7 @@ export default function PostMatchSummaryCard({ match, stats = [], confirmedCount
     const lines = [
       "RESUMEN F5MANAGER",
       "",
-      match?.title || "Chamuscón",
+      match?.title || "Partido",
       formatMatchDate(match),
       `Asistencia: ${confirmedCount}`,
       `Goles registrados: ${goals}`,

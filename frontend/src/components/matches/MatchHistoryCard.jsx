@@ -30,7 +30,7 @@ export function MatchHistoryCard({
         </div>
 
         <h4 style={{ margin: "0.2rem 0 0 0", fontSize: "1.1rem", fontWeight: "700", color: "#ffffff" }}>
-          {match.title || "Chamuscón"}
+          {match.title || "Partido"}
         </h4>
 
         <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap", fontSize: "0.82rem", color: "var(--text-muted)" }}>
@@ -85,7 +85,7 @@ export function MatchHistoryCard({
           {isAdmin && (
             <IconButton
               icon={<Trash2 size={16} className="f5-text-danger" />}
-              title={`Eliminar ${match.title || "Chamuscón"}`}
+              title={`Eliminar ${match.title || "Partido"}`}
               onClick={() => onStartDelete(match.id)}
             />
           )}

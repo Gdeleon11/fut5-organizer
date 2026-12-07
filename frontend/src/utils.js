@@ -115,7 +115,7 @@ export function matchInvitationText(match, confirmedCount) {
   return [
     "INVITACIÓN F5MANAGER",
     "",
-    match.title || "Chamuscón",
+    match.title || "Partido",
     `Cuándo: ${formatMatchDate(match)}`,
     `Confirmados: ${confirmedCount}`,
     `Link para confirmar: ${appShareUrl(match)}`,
@@ -128,7 +128,7 @@ export function teamAnnouncementText(match, teams) {
   const lines = [
     "EQUIPOS F5MANAGER",
     "",
-    match?.title || "Chamuscón",
+    match?.title || "Partido",
     `Cuándo: ${formatMatchDate(match)}`,
     `Dónde: ${match?.venue || "Cancha pendiente"}`,
     "",
@@ -147,9 +147,9 @@ export function teamAnnouncementText(match, teams) {
 
 export function groupInvitationText(group) {
   return [
-    "INVITACIÓN A CHAMUSCA",
+    "INVITACIÓN A GRUPO DE FÚTBOL",
     "",
-    group?.name || "Mi chamusca",
+    group?.name || "Mi grupo",
     `Link para registrarte: ${appShareUrl(null, group?.id)}`,
     "",
     "Abrí el link, creá tu perfil y esperá que el admin te active.",
@@ -162,7 +162,7 @@ export function matchReminderText(match, confirmedCount) {
     "",
     "El partido es en 1 hora",
     "",
-    match.title || "Chamuscón",
+    match.title || "Partido",
     `Cuándo: ${formatMatchDate(match)}`,
     `Dónde: ${match.venue || "Cancha pendiente"}`,
     `Confirmados: ${confirmedCount}`,
@@ -229,7 +229,7 @@ export function teamNotificationText(match, teams) {
   const lines = [
     "TUS EQUIPOS F5MANAGER",
     "",
-    match?.title || "Chamuscón",
+    match?.title || "Partido",
     `Cuándo: ${formatMatchDate(match)}`,
     `Dónde: ${match?.venue || "Cancha pendiente"}`,
     "",
@@ -255,7 +255,7 @@ export function playerTeamText(playerName, team, match) {
     `Hola ${playerName}!`,
     "",
     `Tu equipo: ${team.name}`,
-    `Partido: ${match.title || "Chamuscón"}`,
+    `Partido: ${match.title || "Partido"}`,
     `Cuándo: ${formatMatchDate(match)}`,
     `Dónde: ${match.venue || "Cancha pendiente"}`,
     "",

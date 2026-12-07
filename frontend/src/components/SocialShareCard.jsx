@@ -20,7 +20,7 @@ function initials(title) {
 
 export default function SocialShareCard({ match, confirmedCount, waitlistCount = 0 }) {
   const [copied, setCopied] = useState(false);
-  const title = match?.title || "Chamuscón";
+  const title = match?.title || "Partido";
   const venue = match?.venue || "Cancha pendiente";
   const slots = match?.max_players ? `${confirmedCount}/${match.max_players}` : `${confirmedCount}`;
 

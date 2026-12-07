@@ -41,7 +41,7 @@ export function MatchesHeader({
           color: "var(--text-muted)",
           margin: "0.25rem 0 0 0"
         }}>
-          Organiza tus próximas chamuscas y revisa el historial del grupo.
+          Organiza tus próximos partidos y revisa el historial del grupo.
         </p>
       </div>
 

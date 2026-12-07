@@ -37,7 +37,7 @@ export default function FeaturesPage({ onNavigate }) {
     {
       icon: "👥",
       title: "Multi-Grupo y Roles de Administración",
-      description: "Administra múltiples chamuscas o ligas independientes con la misma cuenta. Asigna roles de Administrador, Tesorero, Capitán o Jugador con permisos diferenciados.",
+      description: "Administra múltiples grupos de fútbol o ligas independientes con la misma cuenta. Asigna roles de Administrador, Tesorero, Capitán o Jugador con permisos diferenciados.",
       details: ["Soporte para múltiples grupos y ligas", "Control de acceso por roles y etiquetas de miembro", "Creación rápida de partidos recurrentes"]
     }
   ];

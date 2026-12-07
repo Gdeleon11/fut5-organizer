@@ -31,7 +31,7 @@ export default function AuthScreen({ onMockLogin }) {
     api.searchGroups(groupId)
       .then((rows) => {
         const g = (rows || []).find((r) => r.id === groupId);
-        setInvite(g ? { name: g.name || "una chamusca" } : { invalid: true });
+        setInvite(g ? { name: g.name || "un grupo de fútbol" } : { invalid: true });
       })
       // Signed-out visitors cannot look the group up (the search requires a session): show the
       // invitation without the name; an invalid link is explained right after signing in.

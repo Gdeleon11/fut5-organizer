@@ -60,7 +60,7 @@ export const SKILL_OPTIONS = [
 ];
 
 export const emptyMatchForm = {
-  title: "Chamuscón",
+  title: "Partido",
   match_date: "",
   start_time: "19:00",
   venue: "",

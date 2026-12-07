@@ -97,7 +97,7 @@ export default function AdminPanel({
                 {/* Header */}
                 <div className="match-admin-header">
                   <div>
-                    <strong>{match.title || "Chamuscón"}</strong>
+                    <strong>{match.title || "Partido"}</strong>
                     <small>
                       {formatMatchDate(match)}
                       {match.court_cost > 0

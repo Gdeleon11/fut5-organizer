@@ -230,7 +230,7 @@ export default function App() {
     setProfiles(mockProfiles);
     setProfile(mockProfiles[0]); // Guille
     setMemberships([
-      { group_id: "e62c1146-24be-47a3-83f1-778848d7d010", role: "super_admin", is_active: true, groups: { id: "e62c1146-24be-47a3-83f1-778848d7d010", name: "Mi chamusca (Local Demo)" } }
+      { group_id: "e62c1146-24be-47a3-83f1-778848d7d010", role: "super_admin", is_active: true, groups: { id: "e62c1146-24be-47a3-83f1-778848d7d010", name: "Mi grupo (Local Demo)" } }
     ]);
     setActiveGroupId("e62c1146-24be-47a3-83f1-778848d7d010");
     setGroupTagRows([
@@ -787,7 +787,7 @@ export default function App() {
     upcoming.forEach((m) => {
       if (!lastReminded[m.id]) {
         const confirmed = confirmedAttendances(m.id).length;
-        const text = `RECORDATORIO F5MANAGER\n\n${m.title || "Chamuscón"}\nCuándo: ${formatMatchDate(m)}\nDónde: ${m.venue || "Cancha pendiente"}\nConfirmados: ${confirmed}\n\nNos vemos ahí!`;
+        const text = `RECORDATORIO F5MANAGER\n\n${m.title || "Partido"}\nCuándo: ${formatMatchDate(m)}\nDónde: ${m.venue || "Cancha pendiente"}\nConfirmados: ${confirmed}\n\nNos vemos ahí!`;
         newReminders.push({ match: m, text });
         lastReminded[m.id] = now.toISOString();
       }
@@ -895,10 +895,10 @@ export default function App() {
         await api.joinGroup(sharedGroupId, currentProfile.id);
         rows = await api.listMyGroups(currentProfile.id);
         const joined = rows.find((m) => m.group_id === sharedGroupId)?.groups?.name;
-        setNotice(`Te uniste a «${joined || "la chamusca"}». El organizador tiene que activarte para que puedas confirmar partidos.`);
+        setNotice(`Te uniste a «${joined || "el grupo"}». El organizador tiene que activarte para que puedas confirmar partidos.`);
       } catch (joinError) {
         console.warn("Invitation link could not be used:", joinError?.message);
-        setError("Ese enlace de invitación no es válido o el grupo ya no existe. Pedile al organizador un enlace nuevo, o creá tu propia chamusca.");
+        setError("Ese enlace de invitación no es válido o el grupo ya no existe. Pedile al organizador un enlace nuevo, o creá tu propio grupo.");
       }
     }
     setMemberships(rows);
@@ -1101,7 +1101,7 @@ export default function App() {
       if (promoError) setError(`Grupo creado, pero el código no se aplicó: ${promoError}`);
       setNotice(promoResult
         ? `Grupo creado. ¡Código aplicado: ${promoResult.free_days} días de BASIC gratis!`
-        : "Grupo creado. Ya sos Super Admin de esta chamusca.");
+        : "Grupo creado. Ya sos Super Admin de este grupo.");
       setPage("matches");
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }

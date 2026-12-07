@@ -226,11 +226,11 @@ function AssistedReservationCard({ match, profiles, attendances, canEdit, onUpda
   }
 
   return (
-    <article className={classNames("rv-card rv-assisted", `is-${variant}`, status === "confirmed" && "is-confirmed")} aria-label={`Reserva asistida ${match.title || "Chamuscón"}`}>
+    <article className={classNames("rv-card rv-assisted", `is-${variant}`, status === "confirmed" && "is-confirmed")} aria-label={`Reserva asistida ${match.title || "Partido"}`}>
       <header className="rv-card-head">
         <span className="rv-badge"><ClipboardList size={18} aria-hidden="true" /></span>
         <div className="rv-card-title">
-          <h3>{match.title || "Chamuscón"}</h3>
+          <h3>{match.title || "Partido"}</h3>
           <small>{match.venue || "Cancha pendiente"} · {match.preferred_time_range || match.start_time || "Horario pendiente"}</small>
         </div>
         <StatusChip tone={RES_TONE[status]}>{reservationStatusLabel(status)}</StatusChip>
@@ -254,7 +254,7 @@ function AssistedHistoryRow({ match, profiles, canEdit, onUpdateMatch }) {
   return (
     <li className="rv-hist">
       <span className="rv-hist-main">
-        <b>{match.title || "Chamuscón"}</b>
+        <b>{match.title || "Partido"}</b>
         <small>{match.venue || "Cancha pendiente"} · {match.preferred_time_range || match.start_time || "Horario pendiente"}{owner ? ` · ${displayName(owner)}` : ""}</small>
       </span>
       <StatusChip tone={RES_TONE[status]}>{reservationStatusLabel(status)}</StatusChip>

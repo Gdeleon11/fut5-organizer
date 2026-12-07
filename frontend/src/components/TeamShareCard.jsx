@@ -51,7 +51,7 @@ ${teamBlocks}
   if (drawableTeams.length === 0) return null;
 
   async function copyCaption() {
-    const lines = ["EQUIPOS F5MANAGER", "", match?.title || "Chamuscón", formatMatchDate(match), ""];
+    const lines = ["EQUIPOS F5MANAGER", "", match?.title || "Partido", formatMatchDate(match), ""];
     drawableTeams.forEach((team) => {
       lines.push(`${team.name}:`);
       (team.team_members || []).forEach((member) => lines.push(`- ${memberName(member)}`));

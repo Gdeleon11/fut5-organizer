@@ -120,7 +120,7 @@ function drawFooter(ctx, W, H, pad, t, note = "f5manager.lat") {
   ctx.textAlign = "right";
   ctx.font = `600 22px ${BODY_FONT}`;
   ctx.fillStyle = t.subtle;
-  ctx.fillText("Organizá tu chamusca", W - pad, H - 52);
+  ctx.fillText("Organizá tu partido", W - pad, H - 52);
   ctx.textAlign = "left";
 }
 

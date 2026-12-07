@@ -5,6 +5,14 @@ import AdBanner from "../components/AdBanner.jsx";
 import { track } from "../analytics.js";
 import { api } from "../api.js";
 import { PERIODS, PERIOD_LABELS, formatQ, quote } from "../billing/pricing.js";
+import {
+  resolveCountry,
+  getCountryExpression,
+  getCountryLabel,
+  AVAILABLE_COUNTRIES,
+  setStoredCountry,
+  DEFAULT_EXPRESSION,
+} from "../locales/index.js";
 
 /** Total for the selected period, monthly equivalent, renewal and real savings. */
 function PlanPrice({ plan, months }) {
@@ -49,6 +57,31 @@ export default function LandingPage({ onLogin, onNavigate }) {
   const [promoError, setPromoError] = useState(null);
   const [promoValid, setPromoValid] = useState(null);
   const [promoData, setPromoData] = useState(null);
+  const [country, setCountry] = useState(null);
+  const [countryResolved, setCountryResolved] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    resolveCountry().then((code) => {
+      if (mounted) {
+        setCountry(code);
+        setCountryResolved(true);
+      }
+    });
+    return () => { mounted = false; };
+  }, []);
+
+  const countryExpression = country ? getCountryExpression(country) : DEFAULT_EXPRESSION;
+  const countryLabel = country ? getCountryLabel(country) : "";
+
+  function handleCountrySelect(code) {
+    setStoredCountry(code);
+    setCountry(code);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Selector de país (manual, recuerda preferencia en localStorage)   */
+  /* ------------------------------------------------------------------ */
 
   const pains = [
     {
@@ -93,7 +126,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
   ];
 
   const steps = [
-    { number: "1", title: "Crea tu cuenta y tu grupo", text: "Regístrate gratis y ponele nombre a tu chamusca." },
+    { number: "1", title: "Crea tu cuenta y tu grupo", text: "Regístrate gratis y ponele nombre a tu grupo de fútbol." },
     { number: "2", title: "Organiza un partido e invita a los jugadores", text: "Define fecha, hora y cancha; comparte el enlace por WhatsApp." },
     { number: "3", title: "Recibe confirmaciones y arma equipos", text: "Cada jugador confirma por su cuenta y se arman alineaciones parejas." },
     { number: "4", title: "Juega, registra el resultado y comparte", text: "Carga goles, asistencias y MVP; comparte el resumen con el grupo." },
@@ -145,7 +178,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
     {
       name: "Organizador BASIC",
       tier: "basic",
-      description: "Organiza tu propia chamusca con todas las herramientas de administración.",
+      description: "Organiza tu propio grupo de fútbol con todas las herramientas de administración.",
       features: [
         "Crea y gestiona tu propio grupo",
         "Convoca jugadores y gestiona asistencias",
@@ -209,6 +242,36 @@ export default function LandingPage({ onLogin, onNavigate }) {
         pageContext="landing"
       />
 
+      {/* Selector de país / región (manual, recuerda preferencia) */}
+      {countryResolved && (
+        <div style={{ padding: "0.75rem 1.5rem", background: "var(--surface-1, #0f172a)", borderBottom: "1px solid var(--border, rgba(255,255,255,0.05))" }}>
+          <div style={{ maxWidth: "1100px", margin: "0 auto", display: "flex", alignItems: "center", gap: "0.75rem", fontSize: "0.85rem", color: "var(--text-muted, #94a3b8)" }}>
+            <span style={{ fontWeight: 700, color: "var(--text, #ffffff)" }}>Región:</span>
+            {AVAILABLE_COUNTRIES.map((c) => (
+              <button
+                key={c.code}
+                type="button"
+                onClick={() => handleCountrySelect(c.code)}
+                style={{
+                  padding: "0.25rem 0.6rem",
+                  borderRadius: 6,
+                  border: `1px solid ${country === c.code ? "var(--primary, #10b981)" : "transparent"}`,
+                  background: country === c.code ? "rgba(16, 185, 129, 0.15)" : "transparent",
+                  color: country === c.code ? "#ffffff" : "inherit",
+                  cursor: "pointer",
+                  fontSize: "0.85rem",
+                }}
+              >
+                {c.label}
+              </button>
+            ))}
+            <span style={{ marginLeft: "auto", fontSize: "0.75rem", opacity: 0.7 }}>
+              Expresión local: "{countryExpression}"
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Hero Section */}
       <section
         aria-label="Hero"
@@ -233,7 +296,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
             marginBottom: "1.5rem",
           }}
         >
-          Fútbol 5 entre amigos, organizado de verdad.
+          Fútbol 5 entre amigos, organizado de verdad. {countryResolved && countryExpression !== DEFAULT_EXPRESSION && `— En ${countryLabel} se dice "${countryExpression}".`}
         </div>
 
         <h1
@@ -246,7 +309,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
             color: "#ffffff",
           }}
         >
-          Menos mensajes para organizar. Más fútbol para jugar.
+          Menos mensajes. Más fútbol.
         </h1>
 
         <p
@@ -392,7 +455,7 @@ export default function LandingPage({ onLogin, onNavigate }) {
               Lo que puedes hacer con F5 Manager
             </h2>
             <p style={{ color: "var(--text-muted, #94a3b8)", fontSize: "1.1rem", maxWidth: "750px", margin: "0 auto", lineHeight: "1.7" }}>
-              Funcionalidades pensadas para organizadores de chamuscas semanales.
+              Funcionalidades pensadas para organizadores de grupos de fútbol semanales.
             </p>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "2rem" }}>

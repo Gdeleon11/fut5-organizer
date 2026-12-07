@@ -15,9 +15,7 @@ describe("LandingPage — comercial V1", () => {
     render(<LandingPage onLogin={onLogin} onNavigate={onNavigate} />);
 
     expect(screen.getByText(/Fútbol 5 entre amigos, organizado de verdad./)).toBeTruthy();
-    expect(
-      screen.getByText(/Menos mensajes para organizar\. Más fútbol para jugar\./),
-    ).toBeTruthy();
+    expect(screen.getByText(/Menos mensajes\. Más fútbol\./)).toBeTruthy();
 
     // No afirmaciones no permitidas del kit de lanzamiento
     const html = document.body.innerHTML;

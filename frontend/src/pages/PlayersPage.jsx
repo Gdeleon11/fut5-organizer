@@ -318,7 +318,7 @@ export default function PlayersPage({
                 <ul className="pv-history">
                   {finishedMatchesForUser.map((match) => (
                     <li key={match.id}>
-                      <span>{match.title || "Chamuscón"} · {new Date(match.match_date + "T12:00:00").toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short" })}</span>
+                      <span>{match.title || "Partido"} · {new Date(match.match_date + "T12:00:00").toLocaleDateString("es-GT", { weekday: "short", day: "numeric", month: "short" })}</span>
                       <button type="button" className="md-btn md-btn-ghost fx-btn-sm" onClick={() => onOpenPostmatch?.(match.id)}>Ir al postpartido</button>
                     </li>
                   ))}

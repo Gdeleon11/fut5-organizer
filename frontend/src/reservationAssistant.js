@@ -52,7 +52,7 @@ export function generateReservationText({ match, attendances = [], profiles = []
   const timeText = match?.preferred_time_range || match?.start_time || "por definir";
 
   return [
-    `Hola, solicito reserva para el partido ${match?.title || "Chamuscón"}.`,
+    `Hola, solicito reserva para el partido ${match?.title || "Partido"}.`,
     venue,
     `Fechas sugeridas: ${dateText}.`,
     `Horario sugerido: ${timeText}.`,

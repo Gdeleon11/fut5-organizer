@@ -28,7 +28,7 @@ export default function PublicFooter({ onNavigate }) {
             <span style={{ fontSize: "1.25rem", fontWeight: "800", color: "var(--text, #ffffff)" }}>F5Manager</span>
           </div>
           <p style={{ lineHeight: "1.6", marginBottom: "1rem" }}>
-            La solución inteligente para organizadores de fútbol 5, ligas aficionadas y chamuscas en Latinoamérica.
+            La solución inteligente para organizadores de fútbol 5, ligas aficionadas y partidos en Latinoamérica.
           </p>
           <p style={{ fontSize: "0.8rem", color: "var(--text-muted, #64748b)" }}>
             Desarrollado con ❤️ por <a href="https://innovai.gt" target="_blank" rel="noopener noreferrer" style={{ color: "var(--primary, #10b981)", textDecoration: "none", fontWeight: "bold" }}>InnovAI Gt</a>

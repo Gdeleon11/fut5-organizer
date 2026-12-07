@@ -40,7 +40,7 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
     setFormError("");
 
     if (!groupName.trim()) {
-      setFormError("Poné el nombre de tu chamusca.");
+      setFormError("Poné el nombre de tu grupo de fútbol.");
       return;
     }
 
@@ -97,7 +97,7 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
       view="onboarding"
       wide
       eyebrow="Bienvenido a F5Manager"
-      title="Organizá tu chamusca sin perseguir a nadie"
+      title="Organizá tu grupo de fútbol sin perseguir a nadie"
       lede="Partidos, confirmaciones, equipos, cobros, multas y estadísticas en un solo lugar. Entrás a un grupo por invitación o empezás uno nuevo."
       footer="Tus datos solo se comparten dentro de tu grupo"
     >
@@ -110,7 +110,7 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
       <div className="pub-split" aria-label="Elegir grupo">
         <section aria-labelledby="ob-create">
           <UsersRound aria-hidden="true" size={24} />
-          <h2 id="ob-create">Crear mi chamusca</h2>
+          <h2 id="ob-create">Crear mi grupo de fútbol</h2>
           <p>Ideal si vas a administrar jugadores, partidos y cobros.</p>
           <form className="pub-form" onSubmit={submitCreate}>
             <label className="pub-field">

@@ -25,7 +25,7 @@ export function MatchTeamsTab({
       <Card variant="default">
         <SectionHeader
           title="Equipos Generados"
-          subtitle={hasTeams ? `${teams.length} equipos listos para la chamusca` : "Los equipos aún no han sido generados"}
+          subtitle={hasTeams ? `${teams.length} equipos listos para el partido` : "Los equipos aún no han sido generados"}
           icon={<Shield size={18} className="f5-text-success" />}
         />
 
