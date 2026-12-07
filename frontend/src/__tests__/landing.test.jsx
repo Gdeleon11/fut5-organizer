@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import LandingPage from "../pages/LandingPage.jsx";
+
+if (typeof window.localStorage?.clear !== "function") {
+  const mem = new Map();
+  const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k), clear: () => mem.clear() };
+  Object.defineProperty(window, "localStorage", { value: store, configurable: true });
+}
+
 
 describe("LandingPage — comercial V1", () => {
   const onLogin = vi.fn();
@@ -47,7 +55,36 @@ describe("LandingPage — comercial V1", () => {
     expect(screen.getAllByText(/Gratis/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Organizador/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Q10/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Q50/).length).toBeGreaterThan(0);
+    // PLUS: claramente no disponible y sin precio
+    expect(screen.getByTestId("landing-price-plus")).toHaveTextContent("No disponible");
+    expect(screen.queryAllByText(/Q50/).length).toBe(0);
+  });
+
+  it("/sv muestra BASIC en dólares: $1.50, $4.50, $8 y $15", () => {
+    render(<LandingPage onLogin={onLogin} onNavigate={onNavigate} region="sv" />);
+    const expected = { 1: "$1.50", 3: "$4.50", 6: "$8", 12: "$15" };
+    for (const [m, price] of Object.entries(expected)) {
+      fireEvent.click(screen.getByTestId(`landing-period-${m}`));
+      expect(screen.getByTestId("landing-price-basic")).toHaveTextContent(price);
+    }
+    expect(screen.queryAllByText(/Q10\/mes/).length).toBe(0);
+  });
+
+  it("/gt conserva los precios en quetzales: Q10, Q30, Q55 y Q100", () => {
+    render(<LandingPage onLogin={onLogin} onNavigate={onNavigate} region="gt" />);
+    const expected = { 1: "Q10", 3: "Q30", 6: "Q55", 12: "Q100" };
+    for (const [m, price] of Object.entries(expected)) {
+      fireEvent.click(screen.getByTestId(`landing-period-${m}`));
+      expect(screen.getByTestId("landing-price-basic")).toHaveTextContent(price);
+    }
+  });
+
+  it("registro desde /sv recuerda El Salvador para precargar la facturación", () => {
+    window.localStorage.removeItem("f5_country");
+    render(<LandingPage onLogin={onLogin} onNavigate={onNavigate} region="sv" />);
+    fireEvent.click(screen.getByRole("button", { name: /Crear mi grupo gratis/ }));
+    expect(onLogin).toHaveBeenCalledWith("signup");
+    expect(window.localStorage.getItem("f5_country")).toBe("SV");
   });
 
   it("muestra bloques funcionales y pasos sin promesas absolutas", () => {

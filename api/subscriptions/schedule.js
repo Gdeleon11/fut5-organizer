@@ -56,13 +56,14 @@ export function createScheduleHandler({ fetchImpl = globalThis.fetch, env = proc
       }
       const rows = await rest.select(
         "group_subscriptions",
-        `select=id,plan_tier,status,valid_until,period_months,provider_subscription_id,cancel_at_period_end,scheduled_period_months&group_id=eq.${groupId}&environment=eq.${cfg.mode}&limit=1`,
+        `select=id,plan_tier,status,valid_until,period_months,provider_subscription_id,cancel_at_period_end,scheduled_period_months,currency&group_id=eq.${groupId}&environment=eq.${cfg.mode}&limit=1`,
       );
       const sub = Array.isArray(rows) ? rows[0] : null;
       if (!sub?.provider_subscription_id || !["active", "past_due"].includes(sub.status)) {
         return res.status(404).json({ error: "Este grupo no tiene una suscripción con tarjeta activa." });
       }
-      const price = priceFor(sub.plan_tier, body?.periodMonths);
+      // Same currency as the running subscription: a period change never switches currency.
+      const price = priceFor(sub.plan_tier, body?.periodMonths, sub.currency || "GTQ");
       if (!price) return res.status(400).json({ error: "Período inválido." });
 
       const client = createRecurrenteClient({ secretKey: cfg.secretKey, mode: cfg.mode, fetchImpl });
@@ -93,6 +94,7 @@ export function createScheduleHandler({ fetchImpl = globalThis.fetch, env = proc
         scheduledPeriodMonths: price.periodMonths,
         effectiveDate: sub.valid_until,
         amountCents: price.amountCents,
+        currency: price.currency,
       });
     } catch (err) {
       if (err instanceof RecurrenteConfigError) return res.status(err.status).json({ error: err.message });

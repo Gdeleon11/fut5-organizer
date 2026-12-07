@@ -4,7 +4,7 @@ import PublicFooter from "../components/PublicFooter.jsx";
 import AdBanner from "../components/AdBanner.jsx";
 import { track } from "../analytics.js";
 import { api } from "../api.js";
-import { PERIODS, PERIOD_LABELS, formatQ, quote } from "../billing/pricing.js";
+import { PERIODS, PERIOD_LABELS, currencyForCountry, formatMoney, quote } from "../billing/pricing.js";
 import {
   resolveCountry,
   getCountryExpression,
@@ -16,14 +16,23 @@ import {
 import { REGIONAL_LANDING_COPY } from "../seo/routesMeta.js";
 
 /** Total for the selected period, monthly equivalent, renewal and real savings. */
-function PlanPrice({ plan, months }) {
+function PlanPrice({ plan, months, currency = "GTQ" }) {
   const big = { fontSize: "2rem", fontWeight: "900", color: "var(--text, #ffffff)" };
   const small = { color: "var(--text-muted, #cbd5e1)", fontSize: "0.85rem", lineHeight: 1.5 };
   if (!plan.tier) return <div style={{ ...big, marginBottom: "0.5rem" }}>{plan.price}</div>;
-  const q = quote(plan.tier, months);
+  if (plan.soon) {
+    return (
+      <div style={{ marginBottom: "0.75rem" }} data-testid={`landing-price-${plan.tier}`}>
+        <div style={{ ...big, fontSize: "1.4rem" }}>No disponible</div>
+        <div style={{ ...small, fontWeight: 800 }}>Todavía no está a la venta.</div>
+      </div>
+    );
+  }
+  const q = quote(plan.tier, months, currency);
+  const formatQ = (c) => formatMoney(c, currency);
   return (
     <div style={{ marginBottom: "0.75rem" }} data-testid={`landing-price-${plan.tier}`}>
-      {q.tagline && !plan.soon && (
+      {q.tagline && (
         <div style={{ display: "inline-block", background: "#10b981", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: "0.75rem", fontWeight: 800, marginBottom: 6 }}>
           {q.tagline}
         </div>
@@ -35,7 +44,6 @@ function PlanPrice({ plan, months }) {
       <div style={small}>Se renueva {q.renewal}. Cancelás la renovación cuando quieras.</div>
       {q.savings > 0 && <div style={{ ...small, fontWeight: 800 }}>Ahorrás {formatQ(q.savings)} ({q.savingsPct}%) frente al pago mensual</div>}
       {q.months > 1 && q.savings === 0 && <div style={small}>Mismo precio que pagar mes a mes</div>}
-      {plan.soon && <div style={{ ...small, fontWeight: 800 }}>Próximamente — todavía no está a la venta</div>}
     </div>
   );
 }
@@ -79,6 +87,11 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
     return () => { mounted = false; };
   }, [fixedCountry]);
 
+  // Display currency only: the organizer confirms the definitive market and
+  // currency in the group's billing panel before paying.
+  const priceCurrency = country ? currencyForCountry(country) : "GTQ";
+  const fmt = (cents) => formatMoney(cents, priceCurrency);
+  const basicPrices = PERIODS.map((m) => fmt(quote("basic", m, priceCurrency).total));
   const countryExpression = country ? getCountryExpression(country) : DEFAULT_EXPRESSION;
   const countryLabel = country ? getCountryLabel(country) : "";
 
@@ -148,15 +161,15 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
   const faqs = [
     {
       q: "¿Es gratis?",
-      a: "Sí. Los jugadores participan gratis en cualquier grupo, siempre. El organizador paga BASIC por grupo: Q10 mensual, Q30 trimestral, Q55 semestral o Q100 anual.",
+      a: `Sí. Los jugadores participan gratis en cualquier grupo, siempre. El organizador paga BASIC por grupo: ${basicPrices[0]} mensual, ${basicPrices[1]} trimestral, ${basicPrices[2]} semestral o ${basicPrices[3]} anual${priceCurrency === "USD" ? " (en dólares)" : ""}.`,
     },
     {
       q: "¿Qué incluye el plan Básico?",
-      a: "Desde Q10/mes (o Q100 al año: paga 10 meses, disfruta 12). Incluye creación ilimitada de partidos, convocatorias, confirmaciones de asistencia, generación de equipos equilibrados y control de cuotas básico. Incluye publicidad en la vista del organizador. Podés cancelar la renovación cuando quieras; el plan sigue vigente hasta el final del período pagado.",
+      a: `Desde ${basicPrices[0]}/mes (o ${basicPrices[3]} al año: paga 10 meses, disfruta 12). Incluye creación ilimitada de partidos, convocatorias, confirmaciones de asistencia, generación de equipos equilibrados y control de cuotas básico. Incluye publicidad en la vista del organizador. Podés cancelar la renovación cuando quieras; el plan sigue vigente hasta el final del período pagado.`,
     },
     {
       q: "¿Qué es el plan Plus?",
-      a: "Próximamente. Será todo lo del plan Básico y sin publicidad dentro de tu grupo, desde Q50/mes. Todavía no está a la venta.",
+      a: "No disponible por ahora. Será todo lo del plan Básico y sin publicidad dentro de tu grupo. Todavía no está a la venta.",
     },
     {
       q: "¿Tengo que instalar una aplicación?",
@@ -205,9 +218,9 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
       name: "Organizador PLUS",
       tier: "plus",
       soon: true,
-      description: "Próximamente: todo lo de BASIC y sin publicidad dentro de tu grupo.",
+      description: "No disponible por ahora: todo lo de BASIC y sin publicidad dentro de tu grupo.",
       features: ["Todo lo del plan BASIC", "Sin publicidad en tu grupo (en preparación)"],
-      cta: "Próximamente",
+      cta: "No disponible",
     },
   ];
   plans[0].cta = "Crear cuenta gratis";
@@ -217,7 +230,10 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
   }, [regionalCopy.path, region]);
 
   const handleSignup = () => {
-    track("signup_start", { source: "landing_hero" }, { dedupe: "session" });
+    track("signup_start", { source: "landing_hero", country_region: region }, { dedupe: "session" });
+    // /gt y /sv: recordar el país elegido por la visita (solo precarga el
+    // selector de facturación; el organizador igual confirma país y moneda).
+    if (fixedCountry) setStoredCountry(fixedCountry);
     // Si se validó un código promocional, persistirlo para que la creación de
     // el grupo (tras el registro) lo canjee automáticamente.
     if (promoCode.trim() && promoValid) {
@@ -442,7 +458,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
             lineHeight: "1.6",
           }}
         >
-          Jugadores: gratis. Organizadores BASIC: desde Q10/mes o Q100 al año (paga 10 meses, disfruta 12). Cada jugador confirma por su cuenta.
+          Jugadores: gratis. Organizadores BASIC: desde {basicPrices[0]}/mes o {basicPrices[3]} al año (paga 10 meses, disfruta 12). Cada jugador confirma por su cuenta.
         </p>
 
         {/* Tres dolores */}
@@ -547,7 +563,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
                 flexDirection: "column",
               }}>
                 <h3 style={{ fontSize: "1.2rem", fontWeight: "800", marginBottom: "0.5rem", color: "var(--text, #ffffff)" }}>{plan.name}</h3>
-                <PlanPrice plan={plan} months={pricePeriod} />
+                <PlanPrice plan={plan} months={pricePeriod} currency={priceCurrency} />
                 <p style={{ color: "var(--text-muted, #cbd5e1)", lineHeight: "1.6", fontSize: "0.95rem", marginBottom: "1rem" }}>{plan.description}</p>
                 <ul style={{ listStyle: "none", padding: 0, margin: 0, marginBottom: "1rem" }}>
                   {plan.features.map((f, i) => (

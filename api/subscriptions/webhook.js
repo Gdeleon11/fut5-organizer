@@ -5,13 +5,14 @@
  *  1. Svix signature over the RAW body (RECURRENTE_WEBHOOK_SECRET), ±5 min.
  *  2. Dedup by svix-id (payment_webhook_events); processed events → 200 no-op.
  *  3. Payload is never trusted for crediting: the intent, checkout and
- *     subscription are re-fetched from Recurrente with our secret key; status, amount, currency,
+ *     subscription are re-fetched from Recurrente with our secret key; status, amount, currency (GTQ or USD, as priced by us),
  *     live_mode and our own f5_checkout_id metadata must match the pending
  *     checkout we created server-side.
  *  4. Activation/renewal is one SQL transaction (apply_verified_payment) with a
  *     unique (provider, provider_payment_id) constraint → exactly-once credit.
  */
 import {
+  CURRENCIES,
   RecurrenteConfigError,
   createRecurrenteClient,
   createServiceRest,
@@ -210,7 +211,7 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId, env,
     if (!intent) return { outcome: "ignored_legacy_unresolved", legacyId: paymentId };
   }
   if (intent?.status !== "succeeded") throw new WebhookReject(409, "intent_not_succeeded");
-  if (intent.currency !== "GTQ") throw new WebhookReject(400, "amount_mismatch");
+  if (!CURRENCIES.includes(intent.currency)) throw new WebhookReject(400, "amount_mismatch");
 
   let subscriptionId = intent.subscription?.id || null;
   let providerCheckoutId = intent.checkout?.id || null;
@@ -239,14 +240,18 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId, env,
   if (meta.period_months != null && Number(meta.period_months) !== Number(local.period_months ?? 1)) {
     throw new WebhookReject(400, "metadata_mismatch");
   }
-  if (checkout.currency !== "GTQ" || Number(checkout.total_in_cents) !== Number(local.amount_cents)) {
+  // Currency and amount must equal what WE priced server-side for this checkout.
+  const localCurrency = local.currency || "GTQ";
+  if (intent.currency !== localCurrency) throw new WebhookReject(400, "amount_mismatch");
+  if (meta.currency && meta.currency !== localCurrency) throw new WebhookReject(400, "metadata_mismatch");
+  if (checkout.currency !== localCurrency || Number(checkout.total_in_cents) !== Number(local.amount_cents)) {
     throw new WebhookReject(400, "amount_mismatch");
   }
   if (Number(intent.amount_in_cents) !== Number(local.amount_cents)) throw new WebhookReject(400, "amount_mismatch");
   if (payload.amount_in_cents != null && Number(payload.amount_in_cents) !== Number(local.amount_cents)) {
     throw new WebhookReject(400, "amount_mismatch");
   }
-  if (payload.currency && payload.currency !== "GTQ") throw new WebhookReject(400, "amount_mismatch");
+  if (payload.currency && payload.currency !== localCurrency) throw new WebhookReject(400, "amount_mismatch");
 
   if (!subscription && checkout.payment?.paymentable?.type === "Subscription" && checkout.payment.paymentable.id) {
     subscriptionId = checkout.payment.paymentable.id;
@@ -261,7 +266,7 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId, env,
     p_provider_payment_id: intent.id || paymentId,
     p_provider_subscription_id: subscriptionId,
     p_amount_cents: local.amount_cents,
-    p_currency: "GTQ",
+    p_currency: localCurrency,
     p_period_end: subscription?.current_period_end || null,
     p_event_id: svixId,
     p_provider_fee_cents: Number.isInteger(intent.details?.fee) ? intent.details.fee : null,
@@ -276,7 +281,7 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId, env,
       isDuplicate: Boolean(result?.duplicate),
       transactionId: intent.id || paymentId,
       amountCents: local.amount_cents,
-      currency: local.currency || "GTQ",
+      currency: localCurrency,
       planTier: local.plan_tier,
       periodMonths: local.period_months ?? 1,
       groupId: local.group_id,

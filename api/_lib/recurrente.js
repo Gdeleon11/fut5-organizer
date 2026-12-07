@@ -16,23 +16,57 @@ import crypto from "node:crypto";
 export const RECURRENTE_API_BASE = "https://app.recurrente.com/api";
 
 /**
- * Server-side price catalog (GTQ cents, per group). The client only sends
- * planTier + periodMonths; amounts are never accepted from the browser.
- * No extra discounts: these totals are the whole offer.
+ * Server-side price catalogs (cents of each currency, per group). The client
+ * only sends planTier + periodMonths + the market it confirmed; amounts are
+ * never accepted from the browser. No extra discounts: these totals are the
+ * whole offer.
+ *
+ *  - GTQ: Guatemala (unchanged since Revenue V1).
+ *  - USD: international (El Salvador first). PLUS has no USD price: it is not
+ *    sold internationally.
+ *
+ * Recurrente minimums per checkout: Q5 (500) / $1 (100) — every price clears it.
  */
 export const PERIODS = Object.freeze([1, 3, 6, 12]);
 export const PERIOD_LABELS = Object.freeze({ 1: "Mensual", 3: "Trimestral", 6: "Semestral", 12: "Anual" });
+export const CURRENCIES = Object.freeze(["GTQ", "USD"]);
+export const MIN_CHARGE_CENTS = Object.freeze({ GTQ: 500, USD: 100 });
+export const CATALOGS = Object.freeze({
+  GTQ: Object.freeze({
+    basic: Object.freeze({ 1: 1000, 3: 3000, 6: 5500, 12: 10000 }),
+    plus: Object.freeze({ 1: 5000, 3: 15000, 6: 27500, 12: 50000 }),
+  }),
+  USD: Object.freeze({
+    basic: Object.freeze({ 1: 150, 3: 450, 6: 800, 12: 1500 }),
+  }),
+});
+const PLAN_LABELS = Object.freeze({ basic: "BASIC", plus: "PLUS" });
+/** Backwards-compatible view of the GTQ catalog. */
 export const PLANS = Object.freeze({
-  basic: Object.freeze({ tier: "basic", label: "BASIC", currency: "GTQ", prices: Object.freeze({ 1: 1000, 3: 3000, 6: 5500, 12: 10000 }) }),
-  plus: Object.freeze({ tier: "plus", label: "PLUS", currency: "GTQ", prices: Object.freeze({ 1: 5000, 3: 15000, 6: 27500, 12: 50000 }) }),
+  basic: Object.freeze({ tier: "basic", label: "BASIC", currency: "GTQ", prices: CATALOGS.GTQ.basic }),
+  plus: Object.freeze({ tier: "plus", label: "PLUS", currency: "GTQ", prices: CATALOGS.GTQ.plus }),
 });
 
+/**
+ * Markets the organizer can confirm. Guatemala pays in GTQ; every other market
+ * pays in USD. The market is always the organizer's explicit choice, never an
+ * IP guess.
+ */
+export const MARKET_CURRENCY = Object.freeze({ GT: "GTQ", SV: "USD", HN: "USD", CR: "USD", PA: "USD", MX: "USD", OTHER: "USD" });
+
+export function currencyForMarket(market) {
+  return MARKET_CURRENCY[String(market || "").trim().toUpperCase()] || null;
+}
+
 /** Returns { tier, label, currency, periodMonths, amountCents } or null. */
-export function priceFor(planTier, periodMonths) {
-  const plan = PLANS[planTier];
+export function priceFor(planTier, periodMonths, currency = "GTQ") {
+  const cur = String(currency || "").toUpperCase();
+  const prices = CATALOGS[cur]?.[planTier];
   const months = Number(periodMonths);
-  if (!plan || !PERIODS.includes(months) || !Number.isInteger(months)) return null;
-  return { tier: plan.tier, label: plan.label, currency: plan.currency, periodMonths: months, amountCents: plan.prices[months] };
+  if (!prices || !PERIODS.includes(months) || !Number.isInteger(months)) return null;
+  const amountCents = prices[months];
+  if (!Number.isInteger(amountCents) || amountCents < MIN_CHARGE_CENTS[cur]) return null;
+  return { tier: planTier, label: PLAN_LABELS[planTier], currency: cur, periodMonths: months, amountCents };
 }
 
 /**

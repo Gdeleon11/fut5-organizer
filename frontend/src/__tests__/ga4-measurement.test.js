@@ -36,6 +36,14 @@ describe("GA4 Measurement Protocol — verified purchase only", () => {
     expect(body.events[0].params.campaign_medium).toBe("organic");
   });
 
+  it("USD purchase (El Salvador) reports the real currency and amount, not a GTQ conversion", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204 });
+    await sendVerifiedPurchaseToGa4({ ...baseArgs, amountCents: 450, currency: "USD", periodMonths: 3, fetchImpl: fetchMock });
+    const params = JSON.parse(fetchMock.mock.calls[0][1].body).events[0].params;
+    expect(params).toMatchObject({ currency: "USD", value: 4.5 });
+    expect(params.items[0]).toMatchObject({ item_id: "basic_3m", price: 4.5 });
+  });
+
   it("never duplicates purchase on webhook retry (isDuplicate=true)", async () => {
     const fetchMock = vi.fn();
     const res = await sendVerifiedPurchaseToGa4({ ...baseArgs, isDuplicate: true, fetchImpl: fetchMock });

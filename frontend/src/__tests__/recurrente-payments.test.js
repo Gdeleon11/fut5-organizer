@@ -9,8 +9,8 @@ import { createCheckoutHandler } from "../../../api/subscriptions/checkout.js";
 import { createWebhookHandler } from "../../../api/subscriptions/webhook.js";
 import { createCancelHandler } from "../../../api/subscriptions/cancel.js";
 import { createScheduleHandler } from "../../../api/subscriptions/schedule.js";
-import { PLANS, _resetEnvCacheForTests, signSvixPayload, verifySvixSignature } from "../../../api/_lib/recurrente.js";
-import { PRICES } from "../billing/pricing.js";
+import { CATALOGS, PLANS, _resetEnvCacheForTests, currencyForMarket, priceFor, signSvixPayload, verifySvixSignature } from "../../../api/_lib/recurrente.js";
+import { CATALOGS as UI_CATALOGS, PRICES } from "../billing/pricing.js";
 
 const WHSEC = `whsec_${Buffer.from("test-signing-secret-32-bytes-long!").toString("base64")}`;
 const GROUP_A = "aaaaaaaa-0000-4000-8000-000000000001";
@@ -72,7 +72,7 @@ function createFake({ environment = "sandbox" } = {}) {
       if (u.pathname === "/api/checkouts" && method === "POST") {
         const id = `ch_${rec.checkouts.size + 1}`;
         const total = body.items.reduce((a, i) => a + i.amount_in_cents * (i.quantity || 1), 0);
-        rec.checkouts.set(id, { id, status: "unpaid", total_in_cents: total, currency: "GTQ", live_mode: environment === "live", metadata: body.metadata, payment: null });
+        rec.checkouts.set(id, { id, status: "unpaid", total_in_cents: total, currency: body.items[0].currency, live_mode: environment === "live", metadata: body.metadata, payment: null });
         return json(201, { id, checkout_url: `https://app.recurrente.com/checkout-session/${id}` });
       }
       if (u.pathname === "/api/intents") return json(200, [...rec.intents.values()]);
@@ -161,12 +161,12 @@ async function createCheckout(fake, { token = "tok-admin-a", groupId = GROUP_A, 
 }
 
 /** Simulates the customer paying the hosted checkout in Recurrente. */
-function addIntent(fake, id, { checkoutId = "ch_1", subId = "su_1", amount = 1000, status = "succeeded", legacyId = null } = {}) {
-  fake.rec.intents.set(id, { id, legacy_id: legacyId, status, amount_in_cents: amount, currency: "GTQ", checkout: { id: checkoutId }, subscription: subId ? { id: subId } : null, details: { fee: 245 } });
+function addIntent(fake, id, { checkoutId = "ch_1", subId = "su_1", amount = 1000, currency = "GTQ", status = "succeeded", legacyId = null } = {}) {
+  fake.rec.intents.set(id, { id, legacy_id: legacyId, status, amount_in_cents: amount, currency, checkout: { id: checkoutId }, subscription: subId ? { id: subId } : null, details: { fee: 245 } });
 }
 
-function payCheckout(fake, checkoutId, subId = "su_1") {
-  addIntent(fake, "in_1", { checkoutId, subId });
+function payCheckout(fake, checkoutId, subId = "su_1", { amount = 1000, currency = "GTQ" } = {}) {
+  addIntent(fake, "in_1", { checkoutId, subId, amount, currency });
   const ch = fake.rec.checkouts.get(checkoutId);
   ch.status = "paid";
   ch.payment = { id: "pa_1", paymentable: { type: "Subscription", id: subId } };
@@ -575,6 +575,136 @@ describe("POST /api/subscriptions/webhook", () => {
     const res = await call(handler, stream);
     expect(res.statusCode).toBe(200);
     expect(fake.db.rpc).toHaveLength(1);
+  });
+});
+
+describe("International Revenue V1 — BASIC in USD (El Salvador)", () => {
+  const SV = { market: "SV", currency: "USD" };
+  const USD_PRICES = { 1: 150, 3: 450, 6: 800, 12: 1500 };
+  const GTQ_PRICES = { 1: 1000, 3: 3000, 6: 5500, 12: 10000 };
+
+  it("server catalogs: USD $1.50/$4.50/$8/$15, GTQ unchanged, no PLUS in USD, all above Recurrente minimums", () => {
+    for (const m of [1, 3, 6, 12]) {
+      expect(priceFor("basic", m, "USD")).toMatchObject({ currency: "USD", amountCents: USD_PRICES[m], periodMonths: m });
+      expect(priceFor("basic", m, "GTQ")).toMatchObject({ currency: "GTQ", amountCents: GTQ_PRICES[m] });
+      expect(priceFor("basic", m)).toMatchObject({ currency: "GTQ", amountCents: GTQ_PRICES[m] });
+      expect(priceFor("plus", m, "USD")).toBeNull();
+    }
+    expect(priceFor("basic", 1, "EUR")).toBeNull();
+    expect(currencyForMarket("GT")).toBe("GTQ");
+    expect(currencyForMarket("SV")).toBe("USD");
+    expect(currencyForMarket("OTHER")).toBe("USD");
+    expect(currencyForMarket("XX")).toBeNull();
+    expect({ ...UI_CATALOGS.USD.basic }).toEqual(USD_PRICES);
+    expect({ ...UI_CATALOGS.GTQ.basic }).toEqual({ ...CATALOGS.GTQ.basic });
+    expect({ ...UI_CATALOGS.USD.basic }).toEqual({ ...CATALOGS.USD.basic });
+  });
+
+  it.each([1, 3, 6, 12])("SV %i-month: recurring USD card checkout priced on the server", async (m) => {
+    const fake = createFake();
+    const res = await createCheckout(fake, { periodMonths: m, extra: { ...SV, amountCents: 1 } });
+    expect(res.statusCode).toBe(201);
+    expect(res.body).toMatchObject({ currency: "USD", market: "SV", amountCents: USD_PRICES[m] });
+    const post = fake.rec.calls.find((c) => c.path === "/api/checkouts");
+    expect(post.body.items[0]).toMatchObject({ amount_in_cents: USD_PRICES[m], currency: "USD", charge_type: "recurring", billing_interval: "month", billing_interval_count: m });
+    expect(post.body.metadata).toMatchObject({ currency: "USD", market: "SV", period_months: String(m) });
+    expect(fake.db.checkouts[0]).toMatchObject({ amount_cents: USD_PRICES[m], currency: "USD", market: "SV" });
+  });
+
+  it("market and currency must agree; nothing reaches Recurrente otherwise", async () => {
+    const fake = createFake();
+    for (const extra of [{ market: "SV", currency: "GTQ" }, { market: "GT", currency: "USD" }, { market: "SV" }, { currency: "USD" }, { market: "ZZ", currency: "USD" }]) {
+      const res = await createCheckout(fake, { extra });
+      expect(res.statusCode).toBe(400);
+      expect(res.body.code).toBe("market_currency_mismatch");
+    }
+    expect(fake.rec.calls).toHaveLength(0);
+  });
+
+  it("legacy request without market stays a Guatemala GTQ checkout (old clients keep working)", async () => {
+    const fake = createFake();
+    const res = await createCheckout(fake);
+    expect(res.statusCode).toBe(201);
+    expect(fake.db.checkouts[0]).toMatchObject({ currency: "GTQ", market: "GT", amount_cents: 1000 });
+  });
+
+  it("USD is card-only and PLUS is not sold in USD", async () => {
+    const fake = createFake();
+    const transfer = await createCheckout(fake, { method: "bank_transfer", extra: SV });
+    expect(transfer.statusCode).toBe(400);
+    const plus = await createCheckout(fake, { planTier: "plus", extra: SV });
+    expect(plus.statusCode).toBe(400);
+    expect(fake.rec.calls).toHaveLength(0);
+  });
+
+  it("never switches the currency of a group with paid time left", async () => {
+    const fake = createFake();
+    fake.db.subs.push({ id: "s1", group_id: GROUP_A, environment: "test", plan_tier: "basic", status: "active", provider: "recurrente", provider_subscription_id: null, valid_until: "2999-01-01", currency: "GTQ" });
+    const res = await createCheckout(fake, { extra: SV });
+    expect(res.statusCode).toBe(409);
+    expect(res.body.code).toBe("currency_locked");
+    expect(fake.rec.calls).toHaveLength(0);
+  });
+
+  it("a courtesy group (e.g. F5-AMIGO30) can convert to a paid USD plan", async () => {
+    const fake = createFake();
+    fake.db.subs.push({ id: "s1", group_id: GROUP_A, environment: "test", plan_tier: "basic", status: "active", provider: "courtesy", provider_subscription_id: null, valid_until: "2999-01-01", currency: "GTQ" });
+    const res = await createCheckout(fake, { periodMonths: 12, extra: SV });
+    expect(res.statusCode).toBe(201);
+    expect(res.body.amountCents).toBe(1500);
+  });
+
+  it("schedule keeps the subscription's own currency", async () => {
+    const fake = createFake();
+    fake.db.subs.push({ id: "s1", group_id: GROUP_A, environment: "test", plan_tier: "basic", status: "active", provider: "recurrente", provider_subscription_id: "su_9", period_months: 1, valid_until: "2027-01-01", currency: "USD" });
+    fake.rec.subscriptions.set("su_9", { id: "su_9", status: "active" });
+    const handler = createScheduleHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV });
+    const res = await call(handler, { method: "POST", headers: { authorization: "Bearer tok-admin-a" }, body: { groupId: GROUP_A, periodMonths: 12 } });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ scheduledPeriodMonths: 12, amountCents: 1500, currency: "USD" });
+  });
+
+  async function usdPaidFlow(m = 3) {
+    const fake = createFake();
+    await createCheckout(fake, { periodMonths: m, extra: SV });
+    payCheckout(fake, "ch_1", "su_1", { amount: USD_PRICES[m], currency: "USD" });
+    return { fake, handler: createWebhookHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV }) };
+  }
+  const usdEvent = (over = {}) => ({ event_type: "intent.succeeded", type: "payment", id: "in_1", amount_in_cents: 450, currency: "USD", checkout: { id: "ch_1" }, ...over });
+
+  it("verified USD payment activates the group with the real currency and amount", async () => {
+    const { fake, handler } = await usdPaidFlow(3);
+    const res = await call(handler, signedRequest(usdEvent()));
+    expect(res.statusCode).toBe(200);
+    expect(res.body.outcome).toBe("payment_applied");
+    const rpc = fake.db.rpc.find((r) => r.fn === "apply_verified_payment");
+    expect(rpc.args).toMatchObject({ p_amount_cents: 450, p_currency: "USD", p_provider_payment_id: "in_1" });
+  });
+
+  it("a USD checkout paid in another currency (or GTQ amount) is rejected", async () => {
+    const { fake, handler } = await usdPaidFlow(3);
+    fake.rec.intents.get("in_1").currency = "GTQ";
+    const res = await call(handler, signedRequest(usdEvent()));
+    expect(res.statusCode).toBe(400);
+    expect(res.body.error).toBe("amount_mismatch");
+    expect(fake.db.rpc.find((r) => r.fn === "apply_verified_payment")).toBeUndefined();
+  });
+
+  it("a GTQ checkout cannot be credited by a USD payment", async () => {
+    const fake = createFake();
+    await createCheckout(fake);
+    payCheckout(fake, "ch_1", "su_1", { amount: 1000, currency: "USD" });
+    const handler = createWebhookHandler({ fetchImpl: fake.fetchImpl, env: TEST_ENV });
+    const res = await call(handler, signedRequest(usdEvent({ amount_in_cents: 1000 })));
+    expect(res.statusCode).toBe(400);
+    expect(fake.db.rpc.find((r) => r.fn === "apply_verified_payment")).toBeUndefined();
+  });
+
+  it("duplicate USD delivery credits once", async () => {
+    const { fake, handler } = await usdPaidFlow(3);
+    await call(handler, signedRequest(usdEvent()));
+    const again = await call(handler, signedRequest(usdEvent()));
+    expect(again.body.outcome).toBe("payment_already_applied");
   });
 });
 

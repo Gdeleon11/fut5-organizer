@@ -198,6 +198,21 @@ function main() {
   };
   fs.writeFileSync(path.join(distDir, "404.html"), renderHtml(template, notFoundRoute), "utf8");
 
+  // /login: real HTTP 200 (served from the filesystem, so cleanUrls never turns
+  // it into a 404) with noindex. Not in the sitemap (noindex routes are skipped).
+  const loginRoute = {
+    path: "/login",
+    title: "Iniciar sesión o crear cuenta — F5 Manager",
+    description: "Ingresá a F5 Manager o creá tu cuenta para organizar tu grupo de fútbol 5.",
+    canonical: `${SITE_ORIGIN}/login`,
+    robots: "noindex, nofollow",
+    h1: "Iniciar sesión en F5 Manager",
+    lead: "Ingresá o creá tu cuenta para organizar tu grupo de fútbol 5. Los jugadores participan gratis.",
+    jsonLd: [],
+  };
+  fs.mkdirSync(path.join(distDir, "login"), { recursive: true });
+  fs.writeFileSync(path.join(distDir, "login", "index.html"), renderHtml(template, loginRoute), "utf8");
+
   // Generate updated sitemap.xml in both dist/ and public/
   const sitemapXml = buildSitemapXml(routes);
   fs.writeFileSync(path.join(distDir, "sitemap.xml"), sitemapXml, "utf8");

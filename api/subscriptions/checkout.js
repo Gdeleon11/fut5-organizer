@@ -1,6 +1,12 @@
 /**
  * POST /api/subscriptions/checkout
- * Body: { groupId, planTier: "basic"|"plus", periodMonths: 1|3|6|12, method?: "card"|"bank_transfer" }
+ * Body: { groupId, planTier: "basic"|"plus", periodMonths: 1|3|6|12, method?: "card"|"bank_transfer",
+ *         market?: "GT"|"SV"|…|"OTHER", currency?: "GTQ"|"USD" }
+ *
+ * Market & currency: the organizer confirms them in the UI. Both must agree
+ * with the server's MARKET_CURRENCY map (GT → GTQ, everyone else → USD).
+ * A request without them is a legacy GTQ checkout (Guatemala). The currency of
+ * a group with paid time left never changes automatically.
  * Auth: Supabase access token of an active admin of the group.
  *
  * Creates a hosted Recurrente checkout priced from the server catalog. Nothing
@@ -18,6 +24,7 @@ import {
   billingAllowedForGroup,
   bearerToken,
   createRecurrenteClient,
+  currencyForMarket,
   createServiceRest,
   isActiveGroupAdmin,
   parseJson,
@@ -40,8 +47,19 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
     const planTier = typeof body.planTier === "string" ? body.planTier.trim().toLowerCase() : "";
     const method = body.method === "bank_transfer" ? "bank_transfer" : "card";
     if (!UUID_RE.test(groupId)) return res.status(400).json({ error: "groupId inválido." });
-    const price = priceFor(planTier, body.periodMonths);
+
+    const hasMarket = body.market != null || body.currency != null;
+    const market = hasMarket ? String(body.market || "").trim().toUpperCase() : "GT";
+    const marketCurrency = currencyForMarket(market);
+    const requestedCurrency = hasMarket ? String(body.currency || "").trim().toUpperCase() : "GTQ";
+    if (!marketCurrency || requestedCurrency !== marketCurrency) {
+      return res.status(400).json({ error: "Confirmá el país de tu grupo y la moneda de pago.", code: "market_currency_mismatch" });
+    }
+    const price = priceFor(planTier, body.periodMonths, marketCurrency);
     if (!price) return res.status(400).json({ error: "Plan o período inválido." });
+    if (method === "bank_transfer" && price.currency !== "GTQ") {
+      return res.status(400).json({ error: "En dólares solo se puede pagar con tarjeta." });
+    }
 
     const accessToken = bearerToken(req);
     if (!accessToken) return res.status(401).json({ error: "Autenticación requerida." });
@@ -80,7 +98,7 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
 
       const current = await rest.select(
         "group_subscriptions",
-        `select=id,plan_tier,status,valid_until,provider,provider_subscription_id,cancel_at_period_end&group_id=eq.${groupId}&environment=eq.${cfg.mode}&limit=1`,
+        `select=id,plan_tier,status,valid_until,provider,provider_subscription_id,cancel_at_period_end,currency&group_id=eq.${groupId}&environment=eq.${cfg.mode}&limit=1`,
       );
       const sub = Array.isArray(current) ? current[0] : null;
       const paidTimeLeft =
@@ -89,6 +107,13 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
         return res.status(409).json({
           error: `Este grupo ya tiene un plan pagado vigente hasta ${sub.valid_until}. Programá el cambio de período para esa fecha.`,
           code: "paid_subscription_active",
+          validUntil: sub.valid_until,
+        });
+      }
+      if (paidTimeLeft && (sub.currency || "GTQ") !== price.currency) {
+        return res.status(409).json({
+          error: `Este grupo tiene un plan pagado en ${sub.currency || "GTQ"} vigente hasta ${sub.valid_until}. La moneda no se cambia automáticamente; podrás elegir otra al vencer.`,
+          code: "currency_locked",
           validUntil: sub.valid_until,
         });
       }
@@ -109,6 +134,7 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
         amount_cents: price.amountCents,
         currency: price.currency,
         period_months: price.periodMonths,
+        market,
         environment: cfg.mode,
         created_by: user.id,
         status: "pending",
@@ -126,6 +152,8 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
         group_id: groupId,
         plan_tier: price.tier,
         period_months: String(price.periodMonths),
+        currency: price.currency,
+        market,
         environment: cfg.mode,
         ...(/^\d+\.\d+$/.test(gaClientId) ? { ga_client_id: gaClientId } : {}),
         ...(utmSource ? { utm_source: utmSource } : {}),
@@ -169,6 +197,8 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
         planTier: price.tier,
         periodMonths: price.periodMonths,
         amountCents: price.amountCents,
+        currency: price.currency,
+        market,
       });
     } catch (err) {
       if (err instanceof RecurrenteConfigError) return res.status(err.status).json({ error: err.message });

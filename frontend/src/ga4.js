@@ -10,6 +10,38 @@
 
 const MEASUREMENT_ID = String(import.meta.env.VITE_GA4_MEASUREMENT_ID || "").trim();
 const UTM_STORAGE_KEY = "f5_utm_attribution";
+// Respaldo entre pestañas (confirmación de correo, OAuth en otra pestaña):
+// la última campaña con UTMs se conserva 30 días hasta la contratación.
+const UTM_PERSIST_KEY = "f5_utm_attribution_v1";
+const UTM_PERSIST_TTL_MS = 30 * 24 * 3600 * 1000;
+
+function persistUtms(found) {
+  try {
+    window.localStorage.setItem(UTM_PERSIST_KEY, JSON.stringify({ at: Date.now(), utms: found }));
+  } catch {
+    /* modo privado: solo sessionStorage */
+  }
+}
+
+function readPersistedUtms() {
+  try {
+    const raw = window.localStorage.getItem(UTM_PERSIST_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.utms || typeof parsed.utms !== "object" || !(Date.now() - Number(parsed.at) < UTM_PERSIST_TTL_MS)) {
+      window.localStorage.removeItem(UTM_PERSIST_KEY);
+      return null;
+    }
+    const clean = {};
+    for (const key of UTM_KEYS) {
+      const v = parsed.utms[key];
+      if (typeof v === "string" && v.trim()) clean[key] = v.trim().slice(0, 64);
+    }
+    return Object.keys(clean).length ? clean : null;
+  } catch {
+    return null;
+  }
+}
 const CLIENT_ID_STORAGE_KEY = "f5_ga_cid";
 const CONSENT_STORAGE_KEY = "f5_analytics_consent";
 
@@ -47,10 +79,17 @@ export function captureUtmParams() {
     }
     if (Object.keys(found).length > 0) {
       window.sessionStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(found));
+      persistUtms(found);
       return found;
     }
     const existing = window.sessionStorage.getItem(UTM_STORAGE_KEY);
-    return existing ? JSON.parse(existing) : {};
+    if (existing) return JSON.parse(existing);
+    const persisted = readPersistedUtms();
+    if (persisted) {
+      window.sessionStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(persisted));
+      return persisted;
+    }
+    return {};
   } catch {
     return {};
   }
