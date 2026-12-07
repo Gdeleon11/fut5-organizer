@@ -628,3 +628,56 @@ Verificado directamente contra Vercel CLI, bundle vivo de producción (`index-dR
 | Chunks pesados (`Recharts` 276 KB, `Leaflet` 150 KB, +20 páginas privadas) | Cargados en la landing pública | **Diferidos vía `React.lazy` + `manualChunks`** (0 KB en landing/blog) | **>60% menos JS inicial** en páginas SEO |
 | CSS bloqueante externo (`unpkg.com/leaflet@1.9.4/dist/leaflet.css`) | Presente en `<head>` de TODAS las páginas | **Eliminado del `<head>`**; importado solo dentro de `MapPicker.jsx` | 0 peticiones externas bloqueantes en landing/blog |
 | HTML inicial recibido por Googlebot | `<div id="root"></div>` vacío (3.6 KB idéntico en toda ruta) | **HTML semántico prerenderizado único por ruta** (24 rutas + `404.html`) | Indexación inmediata sin depender de JS |
+
+
+---
+
+## 12. Cierre de Production GO (7 de Diciembre, 2026)
+
+### 12.1 Deployment activo y punto de rollback preservado
+
+| Concepto | Valor verificado |
+|---|---|
+| **Deployment activo en Production** | **`dpl_FSxuzD7bRVu87JhxBMPLyX8t96Rb`** (`https://fut5-organizer-mkoq7vf4z-guillermo-de-leons-projects.vercel.app`) |
+| **Dominio alias** | `https://f5manager.lat` |
+| **Commit publicado** | **`94ed132`** (`fix(routing,ga4): keep /gt and /sv public without redirecting to /partidos and exclude Grupo Prueba from GA4 revenue`) |
+| **Fecha de despliegue** | `2026-12-07 07:58:38 -0600` (despliegue único vía `scripts/release/deploy-production.sh 94ed132`) |
+| **Punto de rollback preservado** | **`dpl_DB9kv5RVy5VEsYPd86b711RJQUYz`** (commit **`5112190`**) |
+| **Pruebas unitarias en release** | **327 / 327 PASSED** (29 archivos) |
+| **Variables GA4 en Production** | `VITE_GA4_MEASUREMENT_ID`, `GA4_MEASUREMENT_ID`, `GA4_API_SECRET` (`--sensitive`, exclusivamente en servidor) |
+
+### 12.2 Verificación en vivo sobre `https://f5manager.lat`
+
+- **Rutas HTTP 200 con `<title>`, `<link rel="canonical">` propios y `ads_head=0`:** `/`, `/gt` (`5 hreflang`), `/sv` (`5 hreflang`), `/blog`, `/blog/como-organizar-chamusca-guatemala-sin-caos`, `/blog/como-organizar-mascon-el-salvador-guia`, `/caracteristicas`, `/faq`, `/nosotros`, `/privacidad`, `/terminos`, `/contacto`, `/robots.txt`, `/sitemap.xml` (`15 xhtml:link`), `/ads.txt`, `/api/country`.
+- **HTTP 404 real:** `/ruta-inexistente-404` → `HTTP 404`, `/blog/no-existe-404` → `HTTP 404` (`noindex, nofollow`).
+- **Bundle y rendimiento:** `ENTRY_JS = /assets/index-D26MKQ_p.js` (**263.1 KB** vs. 1,300 KB previo; **-79.8%**).
+- **Comercial y promociones intactas:** `VITE_BILLING_PILOT_GROUP_IDS = "*"` (BASIC abierto), precios vigentes en GTQ (`Q10/mes`, `Q50/mes`, `Q100/año`), sin precios USD, `F5-AMIGO30` activo y sin consumir (`HTTP 200 {"code":"F5-AMIGO30","valid":true,"free_days":30,"plan_tier":"basic"}`), motor de pagos y datos de usuarios intactos.
+- **Smoke test en navegador (`https://f5manager.lat`):**
+  - `/gt?utm_source=google&utm_medium=organic&utm_campaign=prod_go_verify` permaneció en `/gt` (sin redirección), mostró H1 localizado de Guatemala y disparó `gtag/js` (`200`) + `POST /g/collect` (`204`, `G-TL1N2B0DVE`, cero PII).
+  - Selector regional → El Salvador (`/sv`) navegó y permaneció en `/sv` con H1 localizado de El Salvador.
+  - `/login` renderizó registro/inicio de sesión con `0` scripts de `adsbygoogle.js` y sin banners publicitarios.
+  - **GA4 Tiempo real (`567646402`):** confirmó tráfico real de Production (`/gt` y `/sv`).
+
+### 12.3 Estado final de Google tras publicar en Production
+
+1. **Google Search Console (`sc-domain:f5manager.lat`):**
+   - **Sitemap definitivo (`https://f5manager.lat/sitemap.xml`):** `Estado: Correcto`, `Última lectura: 7 dic 2026`, **`Páginas descubiertas: 24`**.
+   - **Indexación solicitada (`Se ha solicitado la indexación`):**
+     - `https://f5manager.lat/gt`
+     - `https://f5manager.lat/sv`
+     - `https://f5manager.lat/blog`
+     - `https://f5manager.lat/blog/como-organizar-chamusca-guatemala-sin-caos`
+     - `https://f5manager.lat/blog/como-organizar-mascon-el-salvador-guia`
+     - `https://f5manager.lat/caracteristicas`
+2. **Google Analytics 4 (`F5 Manager` `567646402` / `G-TL1N2B0DVE`):**
+   - Activo en Production, vinculado con Search Console (`VINCULACIÓN CREADA`), `purchase` server-side exclusivo para pagos LIVE acreditados excluyendo Sandbox, duplicados, promociones gratuitas y `Grupo Prueba` (`00e93596-77dd-49fc-9282-5f1c1d052cfe`).
+3. **Google AdSense (`pub-6167628668615065`):**
+   - Nueva revisión solicitada sin activar anuncios automáticos ni formatos intrusivos.
+   - **Estado actual:** `Preparando el sitio` (*"Su sitio pronto estará listo para mostrar anuncios"*).
+
+### 12.4 Pendientes reales post-cierre (operativos, sin urgencia técnica)
+
+1. **Esperar revisión de Google AdSense** (`Preparando el sitio`) y confirmar resolución de `ads.txt` tras el nuevo rastreo.
+2. **Monitorear indexación en Search Console** (7–14 días) y solicitar indexación de los 6 artículos restantes del calendario si Google no los indexa automáticamente vía sitemap.
+3. **Observación menor en `/login`:** `GET /login` directo devolvió HTTP `404` antes de renderizar la pantalla SPA de login (no impide iniciar sesión ni registrarse y evita indexación de `/login`; si se desea `HTTP 200` limpio en `/login`, puede ajustarse en un ciclo futuro de mantenimiento).
+4. **Revisar a los 30 días** impresiones/clics por país en GSC y embudo `page_view → sign_up → group_created → begin_checkout → purchase` en GA4.
