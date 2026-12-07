@@ -99,7 +99,12 @@ Rollback V1.1: `vercel rollback` to the previous Production deployment; pilot ga
 Grupo Prueba id; courtesy rollback line in the ops script. Migration columns/views are additive
 and can stay.
 
-## Promo code F5-AMIGO30 (branch `feat/f5-promotional-codes-v1`; nothing below has run in Production)
+## Promo code F5-AMIGO30 — released 2026-11-30
+
+Production: `dpl_DB9kv5RVy5VEsYPd86b711RJQUYz` from `5112190` (previous: `dpl_GPPUj5gRL5WZA9prjV8oHjUaUFEv`
+from `e491509`). Both migrations applied and recorded; F5-AMIGO30 created unused (0/1). Smoke OK: home 200,
+forged webhook 401, checkout without session 401, anon validate `valid: true`, anon list codes 401.
+Same day: 5 abandoned groups deleted (13 rows, see `TAREA1_LIMPIEZA_GRUPOS.md`); Grupo Prueba left untouched.
 
 Validated on Staging + Preview: atomic redemption (row lock), admin-only, new groups only (never
 replaces or overwrites a paid row), BASIC courtesy 30 days (`provider='courtesy'`, $0, no

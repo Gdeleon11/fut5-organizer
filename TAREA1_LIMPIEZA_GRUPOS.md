@@ -1,7 +1,9 @@
 # TAREA 1 — Limpieza de grupos abandonados (Production)
 
-> **Estado:** respaldo hecho y conteos exactos verificados (2026-11-30, solo lectura).
-> **Nada se ha eliminado ni modificado en Production.** El borrado requiere aprobación final del propietario.
+> **Estado: EJECUTADO** el 2026-11-30 con aprobación del propietario, tras respaldo verificado.
+> Se eliminaron exactamente las 13 filas previstas (§3). Grupo Prueba y Mi chamusca quedaron intactos.
+> Verificación posterior: 0 grupos eliminados restantes, 0 filas huérfanas, 72 perfiles, Mi chamusca
+> igual al respaldo (65 miembros, 89 partidos, 42 multas, 674 estadísticas), Grupo Prueba con su pago.
 
 ## 1. Grupos
 
@@ -45,7 +47,7 @@ cortesía BASIC de $0 creada hoy a las 13:51 UTC por `supabase/ops/courtesy_30d_
 - Perfiles y cuentas (`profiles`, `auth.users`): no se eliminan (la FK `groups.owner_id` apunta de grupos a perfiles).
 - Métrica: `revenue_mrr.courtesy_groups` baja de 6 a 1; `paying_groups` y `mrr_cents` no cambian.
 
-## 4. SQL de borrado (preparado, NO ejecutado)
+## 4. SQL de borrado (ejecutado el 2026-11-30; todas las guardas pasaron)
 
 `supabase/ops/cleanup_5_abandoned_groups.sql` — una transacción con guardas que hacen ROLLBACK si:
 un grupo protegido está en la lista; existe cualquier pago, checkout o suscripción no-cortesía; o los
@@ -60,7 +62,5 @@ actual: 10 membresías (1 activa: el propietario), BASIC pagado por Recurrente h
 renovación cancelada, 1 pago real (Q10, fee Q2.45). Es además el grupo del pilot gate si
 `BILLING_PILOT_GROUP_IDS` no está en `*`.
 
-Opción propuesta (requiere decisión del propietario): no tocar ningún dato y considerarlo archivado
-(no se usa; el plan vence solo el 2026-12-29). Alternativa reversible: desactivar la única membresía
-activa (`group_members.is_active = false`, 1 fila) para ocultarlo de la app; se revierte con la misma
-fila en `true`. En ambos casos el historial financiero queda intacto.
+**Decisión del propietario: no tocarlo.** Se considera archivado sin modificar ningún dato; el plan
+pagado vence solo el 2026-12-29 y el historial financiero queda intacto.
