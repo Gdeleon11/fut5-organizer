@@ -1117,7 +1117,7 @@ export default function App() {
       if (promoError) setError(`Grupo creado, pero el código no se aplicó: ${promoError}`);
       setNotice(promoResult
         ? `Grupo creado. ¡Código aplicado: ${promoResult.free_days} días de BASIC gratis!`
-        : "Grupo creado. Ya sos Super Admin de este grupo.");
+        : "Grupo creado. Ya eres administrador de este grupo.");
       setPage("matches");
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }

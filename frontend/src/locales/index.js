@@ -148,20 +148,20 @@ export const UI = {
   players: "Jugadores",
   player: "Jugador",
   summon: "Convocatoria",
-  summonVerb: "Convocá",
+  summonVerb: "Convoca",
   createGroup: "Crear mi grupo",
   groupNamePlaceholder: "Ej. Grupo de los miércoles",
   defaultGroupName: "Mi grupo",
   defaultMatchTitle: "Partido",
   joinNotice: (name) => `Te uniste a «${name || "el grupo"}». El organizador tiene que activarte para que puedas confirmar partidos.`,
   inviteInvalid: "Ese enlace de invitación no es válido o el grupo ya no existe. Pídele al organizador un enlace nuevo, o crea tu propio grupo.",
-  groupCreated: (name) => `Grupo creado. Ya sos organizador de «${name || "tu grupo"}».`,
-  formErrorGroupName: "Poné el nombre del grupo de fútbol.",
+  groupCreated: (name) => `Grupo creado. Ya eres organizador de «${name || "tu grupo"}».`,
+  formErrorGroupName: "Escribe el nombre del grupo de fútbol.",
   landingHeroEyebrow: "Fútbol 5 entre amigos, organizado de verdad.",
   landingHeroTitle: "Menos mensajes. Más fútbol.",
   landingHeroSubtitle:
     "Convoca a tu grupo, confirma quién juega, arma equipos equilibrados y lleva resultados, cuotas y estadísticas desde un solo lugar. Sin perseguir respuestas entre cien mensajes de WhatsApp.",
-  landingStep1Text: "Regístrate gratis y ponele nombre a tu grupo de fútbol.",
+  landingStep1Text: "Regístrate gratis y ponle nombre a tu grupo de fútbol.",
   landingBlock6Title: "Caja y cuotas",
   landingBlock6Text:
     "Organiza quién debe y registra pagos y comprobantes; no es procesamiento de pagos en línea.",
@@ -169,7 +169,7 @@ export const UI = {
   footerDescription:
     "La solución inteligente para organizadores de fútbol 5, ligas aficionadas y partidos en Latinoamérica.",
   recurringConfigSubtitle:
-    "Configurá tu grupo de fútbol semanal una sola vez (horizonte de 4 semanas).",
+    "Configura tu grupo de fútbol semanal una sola vez (horizonte de 4 semanas).",
   adminPermCreateGroup: "Cambiar de grupo y crear un grupo nuevo",
   roleGroup: "Grupo",
 };

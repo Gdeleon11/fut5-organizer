@@ -246,7 +246,7 @@ export default function GroupsPage({
               ]} />
             )}
             <div className="gr-cols">
-              <Section title="Mis grupos" icon={Users} aside={<span className="fx-count">{memberships.length} grupos</span>}>
+              <Section title="Mis grupos" icon={Users} aside={<span className="fx-count">{memberships.length === 1 ? "1 grupo" : `${memberships.length} grupos`}</span>}>
                 {memberships.length === 0 ? (
                   <Empty>Crea tu primer grupo. Serás administrador de ese grupo y sus datos no se mezclarán con otros.</Empty>
                 ) : (
@@ -283,7 +283,7 @@ export default function GroupsPage({
                 {["admin", "super_admin"].includes(activeMembership?.role) && activeMembership.groups && (
                   <Section title="Invitación del grupo" icon={MessageCircle}>
                     <p className="fx-hint">Comparte este texto para que nuevos jugadores soliciten unirse. Un administrador los activa desde Jugadores.</p>
-                    <ExportCard label="Invitación del grupo" text={groupInvitationText(activeMembership.groups)} />
+                    <ExportCard label="Texto listo para WhatsApp" text={groupInvitationText(activeMembership.groups)} />
                   </Section>
                 )}
 

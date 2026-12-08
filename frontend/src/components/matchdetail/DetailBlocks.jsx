@@ -319,11 +319,11 @@ export function TeamsSection({ vm, variant, isAdmin, onOpenPlayer, balance = nul
           disabled={!has}
           onClick={() => setView("alineaciones")}
           aria-pressed={view === "alineaciones"}
-          title={!has ? "Generá equipos para ver la formación." : undefined}
+          title={!has ? "Genera equipos para ver la formación." : undefined}
         >
           <Shield size={13} aria-hidden="true" /> Alineaciones
         </button>
-        {!has && <span className="mdd-toggle-hint">Generá equipos para ver la formación.</span>}
+        {!has && <span className="mdd-toggle-hint">Genera equipos para ver la formación.</span>}
       </div>
 
       {view === "convocatoria" ? (

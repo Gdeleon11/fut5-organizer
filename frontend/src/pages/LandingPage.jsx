@@ -34,7 +34,7 @@ function PlanPrice({ plan, months, currency = "GTQ" }) {
   return (
     <div style={{ marginBottom: "0.75rem" }} data-testid={`landing-price-${plan.tier}`}>
       {q.tagline && (
-        <div style={{ display: "inline-block", background: "#10b981", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: "0.75rem", fontWeight: 800, marginBottom: 6 }}>
+        <div style={{ display: "inline-block", background: "#39e55a", color: "#05200c", borderRadius: 999, padding: "2px 10px", fontSize: "0.75rem", fontWeight: 800, marginBottom: 6 }}>
           {q.tagline}
         </div>
       )}
@@ -42,8 +42,8 @@ function PlanPrice({ plan, months, currency = "GTQ" }) {
         {formatQ(q.total)} <span style={{ fontSize: "1rem", fontWeight: 700 }}>/ {q.months === 1 ? "mes" : `${q.months} meses`}</span>
       </div>
       {q.months > 1 && <div style={small}>Equivale a {formatQ(q.monthlyEquivalent)}/mes</div>}
-      <div style={small}>Se renueva {q.renewal}. Cancelás la renovación cuando quieras.</div>
-      {q.savings > 0 && <div style={{ ...small, fontWeight: 800 }}>Ahorrás {formatQ(q.savings)} ({q.savingsPct}%) frente al pago mensual</div>}
+      <div style={small}>Se renueva {q.renewal}. Cancelas la renovación cuando quieras.</div>
+      {q.savings > 0 && <div style={{ ...small, fontWeight: 800, color: "#39e55a" }}>Ahorras {formatQ(q.savings)} ({q.savingsPct}%) frente al pago mensual</div>}
       {q.months > 1 && q.savings === 0 && <div style={small}>Mismo precio que pagar mes a mes</div>}
     </div>
   );
@@ -153,7 +153,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
   ];
 
   const steps = [
-    { number: "1", title: "Crea tu cuenta y tu grupo", text: "Regístrate gratis y ponele nombre a tu grupo de fútbol." },
+    { number: "1", title: "Crea tu cuenta y tu grupo", text: "Regístrate gratis y ponle nombre a tu grupo de fútbol." },
     { number: "2", title: "Organiza un partido e invita a los jugadores", text: "Define fecha, hora y cancha; comparte el enlace por WhatsApp." },
     { number: "3", title: "Recibe confirmaciones y arma equipos", text: "Cada jugador confirma por su cuenta y se arman alineaciones parejas." },
     { number: "4", title: "Juega, registra el resultado y comparte", text: "Carga goles, asistencias y MVP; comparte el resumen con el grupo." },
@@ -287,7 +287,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
                 style={{
                   padding: "0.25rem 0.6rem",
                   borderRadius: 6,
-                  border: `1px solid ${country === c.code ? "var(--primary, #10b981)" : "transparent"}`,
+                  border: `1px solid ${country === c.code ? "#39e55a" : "transparent"}`,
                   background: country === c.code ? "rgba(16, 185, 129, 0.15)" : "transparent",
                   color: country === c.code ? "#ffffff" : "inherit",
                   cursor: "pointer",
@@ -320,9 +320,9 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
             display: "inline-block",
             padding: "0.4rem 1rem",
             borderRadius: "20px",
-            background: "rgba(16, 185, 129, 0.12)",
-            border: "1px solid rgba(16, 185, 129, 0.3)",
-            color: "var(--primary, #10b981)",
+            background: "rgba(57, 229, 90, 0.12)",
+            border: "1px solid rgba(57, 229, 90, 0.35)",
+            color: "#39e55a",
             fontWeight: "700",
             fontSize: "0.9rem",
             marginBottom: "1.5rem",
@@ -359,7 +359,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
         <p
           style={{
             fontSize: "0.95rem",
-            color: "var(--primary, #10b981)",
+            color: "#39e55a",
             fontWeight: 700,
             margin: "0 auto 2.25rem",
           }}
@@ -382,7 +382,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
                 background: "rgba(0, 0, 0, 0.2)",
                 color: "#ffffff",
                 fontSize: "0.95rem",
-                width: "200px",
+                width: "260px",
                 maxWidth: "100%",
               }}
             />
@@ -393,13 +393,14 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
               style={{
                 padding: "0.75rem 1rem",
                 borderRadius: "8px",
-                background: promoLoading ? "var(--text-muted, #64748b)" : "linear-gradient(135deg, #10b981, #059669)",
-                color: "#ffffff",
+                background: promoLoading ? "var(--text-muted, #64748b)" : "#39e55a",
+                color: "#05200c",
                 fontWeight: "800",
                 fontSize: "0.9rem",
                 border: "none",
                 cursor: promoLoading ? "not-allowed" : "pointer",
                 opacity: promoLoading ? 0.6 : 1,
+                whiteSpace: "nowrap",
               }}
             >
               {promoLoading ? "Verificando…" : "Validar código"}
@@ -411,7 +412,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
             </p>
           )}
           {promoValid && promoData && (
-            <p style={{ fontSize: "0.8rem", color: "#10b981", marginTop: "0.5rem", marginLeft: "0" }}>
+            <p style={{ fontSize: "0.8rem", color: "#39e55a", marginTop: "0.5rem", marginLeft: "0" }}>
               ✓ Código válido: {promoData.free_days} días gratis en plan {promoData.plan_tier === "basic" ? "Básico" : "Plus"}
             </p>
           )}
@@ -421,13 +422,13 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
             style={{
               padding: "1rem 2.25rem",
               borderRadius: "12px",
-              background: "linear-gradient(135deg, #10b981, #059669)",
-              color: "#ffffff",
+              background: "#39e55a",
+              color: "#05200c",
               fontWeight: "800",
               fontSize: "1.15rem",
               border: "none",
               cursor: "pointer",
-              boxShadow: "0 10px 25px rgba(16, 185, 129, 0.3)",
+              boxShadow: "0 10px 25px rgba(57, 229, 90, 0.28)",
               transition: "transform 0.2s ease",
             }}
           >
@@ -547,8 +548,8 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
                   fontWeight: 800,
                   cursor: "pointer",
                   border: "1px solid var(--border, rgba(255, 255, 255, 0.2))",
-                  background: pricePeriod === m ? "#10b981" : "transparent",
-                  color: "var(--text, #ffffff)",
+                  background: pricePeriod === m ? "#39e55a" : "transparent",
+                  color: pricePeriod === m ? "#05200c" : "var(--text, #ffffff)",
                 }}
               >
                 {PERIOD_LABELS[m]}
@@ -584,11 +585,11 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
                     width: "100%",
                     padding: "0.85rem",
                     borderRadius: "8px",
-                    background: plan.soon ? "transparent" : "linear-gradient(135deg, #10b981, #059669)",
-                    color: "#ffffff",
+                    background: plan.soon ? "transparent" : "#39e55a",
+                    color: plan.soon ? "var(--text-muted, #94a3b8)" : "#05200c",
                     fontWeight: "800",
                     fontSize: "1rem",
-                    border: "none",
+                    border: plan.soon ? "1px solid var(--border, rgba(255,255,255,0.18))" : "none",
                     cursor: "pointer",
                   }}
                 >
@@ -617,7 +618,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
               borderRadius: "16px",
               border: "1px solid var(--border, rgba(255, 255, 255, 0.1))",
             }}>
-              <div style={{ fontSize: "2.5rem", fontWeight: "900", color: "var(--primary, #10b981)", opacity: 0.8, marginBottom: "0.75rem" }}>
+              <div style={{ fontSize: "2.5rem", fontWeight: "900", color: "#39e55a", opacity: 0.9, marginBottom: "0.75rem" }}>
                 {step.number}
               </div>
               <h3 style={{ fontSize: "1.15rem", fontWeight: "800", marginBottom: "0.5rem" }}>{step.title}</h3>
@@ -666,7 +667,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
                   }}
                 >
                   <span>{faq.q}</span>
-                  <span style={{ color: "var(--primary, #10b981)", fontWeight: "bold" }}>{activeFaq === idx ? "−" : "+"}</span>
+                  <span style={{ color: "#39e55a", fontWeight: "bold" }}>{activeFaq === idx ? "−" : "+"}</span>
                 </button>
                 {activeFaq === idx && (
                   <div style={{ padding: "0 1.5rem 1.25rem", color: "var(--text-muted, #cbd5e1)", lineHeight: "1.6", fontSize: "0.95rem" }}>
@@ -680,7 +681,7 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
             <a
               href="/faq"
               onClick={(e) => { e.preventDefault(); onNavigate ? onNavigate("/faq") : window.location.href = "/faq"; }}
-              style={{ color: "var(--primary, #10b981)", textDecoration: "none", fontWeight: "bold" }}
+              style={{ color: "#39e55a", textDecoration: "none", fontWeight: "bold" }}
             >
               Ver todas las preguntas frecuentes →
             </a>

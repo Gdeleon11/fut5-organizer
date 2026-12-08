@@ -25,7 +25,7 @@ export default function RecurringConfig({ groupId, isAdmin = false, onNotice, on
 
   /* Formulario de nueva recurrencia */
   const [form, setForm] = useState({
-    title: "Chamuscón semanal",
+    title: "Partido semanal",
     dayOfWeek: new Date().getDay(),
     matchTime: "19:00",
     venue: "",
@@ -116,7 +116,7 @@ export default function RecurringConfig({ groupId, isAdmin = false, onNotice, on
         is_active: Boolean(form.isActive),
       });
       setNoticeText("Recurrencia creada. Los próximos partidos (4 semanas) se preparan al abrir el grupo o al tocar «Generar próximos partidos ahora».");
-      setForm({ title: "Chamuscón semanal", dayOfWeek: new Date().getDay(), matchTime: "19:00", venue: "", minPlayers: 10, maxPlayers: 18, isActive: true });
+      setForm({ title: "Partido semanal", dayOfWeek: new Date().getDay(), matchTime: "19:00", venue: "", minPlayers: 10, maxPlayers: 18, isActive: true });
       await load();
     } catch (err) {
       setError(err?.message || "No se pudo crear la recurrencia.");
@@ -178,7 +178,7 @@ export default function RecurringConfig({ groupId, isAdmin = false, onNotice, on
           </Card>
 
           <Card className="recurring-list-card">
-            <SectionHeader title="Tus recurrencias" subtitle="Activá, pausá o cancelá una serie. Los partidos ya creados no se borran al cancelar la recurrencia." />
+            <SectionHeader title="Tus recurrencias" subtitle="Activa, pausa o cancela una serie. Los partidos ya creados no se borran al cancelar la recurrencia." />
             {loading ? (
               <p className="muted">Cargando recurrencias…</p>
             ) : recurrences.length === 0 ? (
@@ -227,7 +227,7 @@ export default function RecurringConfig({ groupId, isAdmin = false, onNotice, on
               </ul>
             )}
             <p className="muted recurring-foot">
-              <ChevronRight size={12} aria-hidden="true" /> Cada partido generado es independiente: podés editarlo o cancelarlo sin tocar el resto de la serie.
+              <ChevronRight size={12} aria-hidden="true" /> Cada partido generado es independiente: puedes editarlo o cancelarlo sin tocar el resto de la serie.
               Los jugadores confirman su asistencia normalmente (sin confirmación automática). Los recordatorios push/WhatsApp automáticos aún no están activos en esta versión.
             </p>
           </Card>

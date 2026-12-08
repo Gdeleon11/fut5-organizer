@@ -26,18 +26,18 @@ export const REGIONAL_LANDING_COPY = {
     path: "/gt",
     countryCode: "GT",
     eyebrow: "Organizador de chamuscas y fútbol 5 en Guatemala.",
-    h1: "Organizá tus chamuscas en Guatemala sin caos.",
+    h1: "Organiza tus chamuscas en Guatemala sin caos.",
     subtitle:
-      "Convocá a tu grupo en Ciudad de Guatemala, Mixco o Carretera a El Salvador, confirmá asistencia desde el navegador, armá equipos parejos y llevá el control de cuotas en quetzales.",
+      "Convoca a tu grupo en Ciudad de Guatemala, Mixco o Carretera a El Salvador, confirma asistencia desde el navegador, arma equipos parejos y lleva el control de cuotas en quetzales.",
     localNote: "Precios claros en quetzales (GTQ): jugadores gratis siempre; Organizador BASIC desde Q10/mes.",
   },
   sv: {
     path: "/sv",
     countryCode: "SV",
     eyebrow: "Organizador de mascones y fútbol 5 en El Salvador.",
-    h1: "Organizá tus mascones en El Salvador sin enredos.",
+    h1: "Organiza tus mascones en El Salvador sin enredos.",
     subtitle:
-      "Coordiná tu mascón semanal en San Salvador, Santa Tecla o Antiguo Cuscatlán sin descargar apps: confirmaciones claras, lista de espera, equipos equilibrados y control de cuotas.",
+      "Coordina tu mascón semanal en San Salvador, Santa Tecla o Antiguo Cuscatlán sin descargar apps: confirmaciones claras, lista de espera, equipos equilibrados y control de cuotas.",
     localNote: "Tus jugadores participan gratis siempre. Registro directo desde el navegador del celular.",
   },
 };

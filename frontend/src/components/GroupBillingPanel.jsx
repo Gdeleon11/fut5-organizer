@@ -117,8 +117,14 @@ function MarketPicker({ market, onMarket, confirmed, onConfirm }) {
         ))}
       </div>
       {selected && (
-        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 10 }}>
-          <input type="checkbox" data-testid="market-confirm" checked={confirmed} onChange={(e) => onConfirm(e.target.checked)} />
+        <label style={{ display: "flex", gap: 10, alignItems: "flex-start", marginTop: 12, textTransform: "none", letterSpacing: 0, fontWeight: 500, fontSize: "0.92rem", lineHeight: 1.45, cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            data-testid="market-confirm"
+            checked={confirmed}
+            onChange={(e) => onConfirm(e.target.checked)}
+            style={{ width: 20, height: 20, minHeight: 20, minWidth: 20, flex: "none", marginTop: 2, accentColor: "var(--md-accent, #39e55a)", cursor: "pointer" }}
+          />
           <span>
             Confirmo que mi grupo está en <b>{selected.label}</b> y que pagaré en <b>{CURRENCY_LABELS[selected.currency]}</b>.
           </span>
