@@ -1,7 +1,8 @@
-import { Search, UsersRound } from "lucide-react";
+import { Radar, Search, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api } from "../api.js";
-import { PubNotice, PublicShell } from "../components/public/PublicShell.jsx";
+import { AuthLayout, AuthNotice, AuthSubmit } from "../components/auth/AuthLayout.jsx";
+import { getOnboardingIntent } from "../onboardingIntent.js";
 
 function extractGroupQuery(value) {
   const raw = value.trim();
@@ -32,6 +33,9 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
   const [joiningId, setJoiningId] = useState("");
   const [formError, setFormError] = useState("");
   const [redeeming, setRedeeming] = useState(false);
+  // El recorrido elegido al registrarse decide qué camino se muestra primero.
+  const [intent] = useState(() => getOnboardingIntent() || "organizer");
+  const isPlayer = intent === "player";
 
   const normalizedSearch = useMemo(() => extractGroupQuery(searchText), [searchText]);
 
@@ -40,7 +44,7 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
     setFormError("");
 
     if (!groupName.trim()) {
-      setFormError("Poné el nombre de tu grupo de fútbol.");
+      setFormError("Escribe el nombre de tu grupo de fútbol.");
       return;
     }
 
@@ -62,7 +66,7 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
     setFormError("");
 
     if (!normalizedSearch) {
-      setFormError("Pegá el enlace de invitación, el ID o el nombre del grupo.");
+      setFormError("Pega el enlace de invitación, el ID o el nombre del grupo.");
       return;
     }
 
@@ -71,7 +75,7 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
       const rows = await api.searchGroups(normalizedSearch);
       setResults(rows);
       if (rows.length === 0) {
-        setFormError("No encontré grupos con esa búsqueda. Revisá el enlace o pedile al admin que te invite.");
+        setFormError("No encontramos grupos con esa búsqueda. Revisa el enlace o pide al organizador que te invite.");
       }
     } catch (err) {
       setFormError(err.message);
@@ -92,73 +96,78 @@ export default function GroupOnboardingPage({ onCreateGroup, onJoinGroup, onOpen
     }
   }
 
+  const createPath = (
+    <section key="create" className={`f5a-path ${isPlayer ? "" : "is-primary"}`} aria-labelledby="ob-create" data-path="create">
+      <h2 id="ob-create"><UsersRound aria-hidden="true" size={22} /> Crear mi grupo</h2>
+      <p>Para quien organiza: jugadores, partidos, equipos y cobros en un solo lugar.</p>
+      <form className="f5a-form" onSubmit={submitCreate} noValidate>
+        <label>
+          Nombre del grupo
+          <input placeholder="Ej. Fútbol de los miércoles" value={groupName} onChange={(event) => setGroupName(event.target.value)} />
+        </label>
+        <label>
+          Código promocional (opcional)
+          <input
+            placeholder="Ej. F5-AMIGO30"
+            value={promoCode}
+            autoCapitalize="characters"
+            onChange={(e) => setPromoCode(e.target.value.trim().toUpperCase())}
+          />
+          <span className="f5a-hint">30 días gratis en plan BASIC · 1 sola redención · sin tarjeta · sin renovación automática</span>
+        </label>
+        <AuthSubmit busy={redeeming} busyLabel={promoCode ? "Creando y aplicando código…" : "Creando tu grupo…"} variant={isPlayer ? "ghost" : "primary"}>
+          Crear grupo
+        </AuthSubmit>
+      </form>
+    </section>
+  );
+
+  const joinPath = (
+    <section key="join" className={`f5a-path ${isPlayer ? "is-primary" : ""}`} aria-labelledby="ob-search" data-path="join">
+      <h2 id="ob-search"><Search aria-hidden="true" size={22} /> Unirme a un grupo</h2>
+      <p>Para jugadores, gratis. Pega el enlace de invitación o busca por nombre; el organizador te activa para jugar.</p>
+      <form className="f5a-form" onSubmit={submitSearch} noValidate>
+        <label>
+          Enlace, ID o nombre
+          <input placeholder="https://f5manager.lat/…?group=…" value={searchText} onChange={(event) => setSearchText(event.target.value)} />
+        </label>
+        <AuthSubmit busy={searching} busyLabel="Buscando…" variant={isPlayer ? "primary" : "ghost"}>Buscar grupo</AuthSubmit>
+      </form>
+      {results.length > 0 && (
+        <div>
+          {results.map((group) => (
+            <div className="f5a-result" key={group.id}>
+              <span><b>{group.name || "Grupo de fútbol"}</b><small>{group.description || "Grupo existente"}</small></span>
+              <AuthSubmit type="button" variant="ghost" busy={joiningId === group.id} busyLabel="Uniendo…" onClick={() => join(group.id)}>
+                Unirme
+              </AuthSubmit>
+            </div>
+          ))}
+        </div>
+      )}
+      {onOpenRadar && (
+        <button type="button" className="f5a-link" onClick={onOpenRadar}>
+          <Radar size={15} aria-hidden="true" style={{ verticalAlign: "-2px", marginRight: 4 }} />
+          ¿Solo quieres jugar? Busca partidos abiertos en Radar
+        </button>
+      )}
+    </section>
+  );
+
   return (
-    <PublicShell
+    <AuthLayout
       view="onboarding"
       wide
-      eyebrow="Bienvenido a F5Manager"
-      title="Organizá tu grupo de fútbol sin perseguir a nadie"
-      lede="Partidos, confirmaciones, equipos, cobros, multas y estadísticas en un solo lugar. Entrás a un grupo por invitación o empezás uno nuevo."
-      footer="Tus datos solo se comparten dentro de tu grupo"
+      eyebrow={isPlayer ? "Bienvenido, jugador" : "Bienvenido a F5 Manager"}
+      title={isPlayer ? "Encuentra tu grupo" : "Crea tu grupo de fútbol"}
+      lede={isPlayer
+        ? "Entra con la invitación de tu organizador. Jugar en F5 Manager es gratis."
+        : "Pon nombre a tu grupo y empieza a organizar sin perseguir a nadie. Si te invitaron, únete a un grupo existente."}
     >
-      {formError && <PubNotice tone="error">{formError}</PubNotice>}
-      {onOpenRadar && (
-        <PubNotice tone="info">
-          ¿Solo querés jugar? <button type="button" className="pub-btn is-ghost" onClick={onOpenRadar}>Buscar partidos en Radar</button>
-        </PubNotice>
-      )}
-      <div className="pub-split" aria-label="Elegir grupo">
-        <section aria-labelledby="ob-create">
-          <UsersRound aria-hidden="true" size={24} />
-          <h2 id="ob-create">Crear mi grupo de fútbol</h2>
-          <p>Ideal si vas a administrar jugadores, partidos y cobros.</p>
-          <form className="pub-form" onSubmit={submitCreate}>
-            <label className="pub-field">
-              Nombre del grupo
-              <input placeholder="Ej. Chamusca de los miércoles" value={groupName} onChange={(event) => setGroupName(event.target.value)} />
-            </label>
-            <label className="pub-field" style={{ marginTop: ".75rem" }}>
-              Código promocional (opcional)
-              <input
-                placeholder="Ej. F5-AMIGO30"
-                value={promoCode}
-                onChange={(e) => setPromoCode(e.target.value.trim().toUpperCase())}
-              />
-              <small style={{ color: "var(--text-muted, #94a3b8)", fontSize: ".8rem" }}>
-                30 días gratis en plan BASIC · 1 sola redención · sin tarjeta · sin renovación automática
-              </small>
-            </label>
-            <button className="pub-btn" type="submit" disabled={redeeming}>
-              {redeeming ? "Creando y aplicando código…" : "Crear grupo"}
-            </button>
-          </form>
-        </section>
-
-        <section aria-labelledby="ob-search">
-          <Search aria-hidden="true" size={24} />
-          <h2 id="ob-search">Buscar mi grupo</h2>
-          <p>Pegá el enlace de invitación o buscá por nombre. Tu solicitud queda pendiente hasta que un admin te active.</p>
-          <form className="pub-form" onSubmit={submitSearch}>
-            <label className="pub-field">
-              Enlace, ID o nombre
-              <input placeholder="https://.../grupos?group=..." value={searchText} onChange={(event) => setSearchText(event.target.value)} />
-            </label>
-            <button className="pub-btn is-ghost" disabled={searching} type="submit">{searching ? "Buscando…" : "Buscar grupo"}</button>
-          </form>
-          {results.length > 0 && (
-            <div>
-              {results.map((group) => (
-                <div className="pub-result" key={group.id}>
-                  <span><b>{group.name || "Chamusca"}</b><small>{group.description || "Grupo existente"}</small></span>
-                  <button className="pub-btn is-ghost" type="button" disabled={joiningId === group.id} onClick={() => join(group.id)}>
-                    {joiningId === group.id ? "Uniendo…" : "Unirme"}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+      {formError && <AuthNotice tone="error">{formError}</AuthNotice>}
+      <div className="f5a-paths" aria-label="Elegir grupo">
+        {isPlayer ? [joinPath, createPath] : [createPath, joinPath]}
       </div>
-    </PublicShell>
+    </AuthLayout>
   );
 }

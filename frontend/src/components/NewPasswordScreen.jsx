@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../supabaseClient.js";
 import { authErrorMessage } from "../authMessages.js";
+import { AuthLayout, AuthNotice, AuthSubmit } from "./auth/AuthLayout.jsx";
 
 /** Shown after opening the "recover password" email link (Supabase PASSWORD_RECOVERY session). */
 export default function NewPasswordScreen({ onDone }) {
@@ -26,26 +27,24 @@ export default function NewPasswordScreen({ onDone }) {
   }
 
   return (
-    <div className="app auth-shell" data-view="new-password">
-      <section className="panel auth-panel">
-        <img className="auth-brand-mark" src="/brand/f5-club.svg" alt="F5Manager" />
-        <div>
-          <p className="eyebrow">f5manager</p>
-          <h1>Nueva contraseña</h1>
-        </div>
-        {error && <div className="alert error" role="alert">{error}</div>}
-        <form className="form-grid auth-form" onSubmit={submit}>
-          <label>
-            Contraseña nueva
-            <input autoComplete="new-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
-          <label>
-            Repetila
-            <input autoComplete="new-password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
-          </label>
-          <button type="submit" disabled={busy}>{busy ? "Guardando..." : "Guardar y entrar"}</button>
-        </form>
-      </section>
-    </div>
+    <AuthLayout
+      view="new-password"
+      eyebrow="Recuperación"
+      title="Nueva contraseña"
+      lede="Elige una contraseña nueva para tu cuenta. Después entras directo a tus partidos."
+    >
+      {error && <AuthNotice tone="error">{error}</AuthNotice>}
+      <form className="f5a-form auth-form" onSubmit={submit} noValidate>
+        <label>
+          Contraseña nueva
+          <input autoComplete="new-password" type="password" placeholder="Mínimo 6 caracteres" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <label>
+          Repítela
+          <input autoComplete="new-password" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        </label>
+        <AuthSubmit busy={busy} busyLabel="Guardando…">Guardar y entrar</AuthSubmit>
+      </form>
+    </AuthLayout>
   );
 }

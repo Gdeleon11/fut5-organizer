@@ -1,3 +1,4 @@
+import { setOnboardingIntent } from "../onboardingIntent.js";
 import React, { useState, useEffect } from "react";
 import PublicHeader from "../components/PublicHeader.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
@@ -234,6 +235,8 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
     // /gt y /sv: recordar el país elegido por la visita (solo precarga el
     // selector de facturación; el organizador igual confirma país y moneda).
     if (fixedCountry) setStoredCountry(fixedCountry);
+    // El CTA principal es el recorrido del organizador (el jugador entra por invitación).
+    setOnboardingIntent("organizer");
     // Si se validó un código promocional, persistirlo para que la creación de
     // el grupo (tras el registro) lo canjee automáticamente.
     if (promoCode.trim() && promoValid) {

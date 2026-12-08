@@ -16,11 +16,11 @@ describe("authErrorMessage", () => {
   });
 
   it("never shows unknown English provider text", () => {
-    expect(authErrorMessage(new Error("Some unexpected upstream failure"))).toBe("No pudimos completar el acceso. Probá de nuevo en un momento.");
+    expect(authErrorMessage(new Error("Some unexpected upstream failure"))).toBe("No pudimos completar el acceso. Intenta de nuevo en un momento.");
   });
 
   it("keeps our own Spanish messages and handles empty input", () => {
     expect(authErrorMessage("La contraseña debe tener al menos 6 caracteres.")).toMatch(/contraseña/);
-    expect(authErrorMessage(null)).toMatch(/Probá de nuevo/);
+    expect(authErrorMessage(null)).toMatch(/Intenta de nuevo/);
   });
 });

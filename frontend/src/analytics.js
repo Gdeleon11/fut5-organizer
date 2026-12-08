@@ -43,6 +43,7 @@ const ALLOWED_PROPERTY_KEYS = new Set([
   "plan_tier",
   "period_months",
   "country_region",
+  "user_intent",
 ]);
 
 const GA4_EVENT_MAP = {

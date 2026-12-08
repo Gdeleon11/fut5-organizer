@@ -4,6 +4,9 @@ import { api } from "../api.js";
 import { authErrorMessage, invitedGroupId } from "../authMessages.js";
 import { classNames } from "../utils.js";
 import { track } from "../analytics.js";
+import { Megaphone, Shirt } from "lucide-react";
+import { AuthLayout, AuthNotice, AuthSubmit } from "../components/auth/AuthLayout.jsx";
+import { getOnboardingIntent, setOnboardingIntent } from "../onboardingIntent.js";
 
 function initialMode() {
   if (typeof window === "undefined") return "login";
@@ -21,6 +24,8 @@ export default function AuthScreen({ onMockLogin }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(false);
+  // Recorrido elegido al registrarse: una invitación siempre es de jugador.
+  const [intent, setIntent] = useState(() => getOnboardingIntent() || "organizer");
   const isSignup = mode === "signup";
   const isReset = mode === "reset";
 
@@ -41,7 +46,7 @@ export default function AuthScreen({ onMockLogin }) {
   async function requestReset(event) {
     event.preventDefault();
     setNotice(""); setError("");
-    if (!email.trim()) { setError("Escribí el email de tu cuenta."); return; }
+    if (!email.trim()) { setError("Escribe el email de tu cuenta."); return; }
     setSubmitting(true);
     try {
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -49,7 +54,7 @@ export default function AuthScreen({ onMockLogin }) {
       });
       if (resetError) throw resetError;
       // Same message whether or not the email has an account (no account discovery).
-      setNotice("Si ese email tiene una cuenta, te enviamos un enlace para crear una contraseña nueva. Revisá tu correo (y la carpeta de spam).");
+      setNotice("Si ese email tiene una cuenta, te enviamos un enlace para crear una contraseña nueva. Revisa tu correo (y la carpeta de spam).");
     } catch (authError) {
       setError(authErrorMessage(authError));
     } finally {
@@ -68,6 +73,7 @@ export default function AuthScreen({ onMockLogin }) {
     setNotice("");
     setError("");
     setSubmitting(true);
+    if (isSignup) setOnboardingIntent(intent);
 
     try {
       const { error: googleError } = await supabase.auth.signInWithOAuth({
@@ -89,7 +95,7 @@ export default function AuthScreen({ onMockLogin }) {
 
   async function resendConfirmationEmail() {
     if (!email.trim()) {
-      setError("Ingresá tu email para reenviar la confirmación.");
+      setError("Escribe tu email para reenviar la confirmación.");
       return;
     }
 
@@ -105,7 +111,7 @@ export default function AuthScreen({ onMockLogin }) {
 
       if (resendError) throw resendError;
 
-      setNotice("Email de confirmación reenviado. Revisá tu correo.");
+      setNotice("Te reenviamos el email de confirmación. Revisa tu correo.");
     } catch (authError) {
       setError(authErrorMessage(authError));
     } finally {
@@ -132,6 +138,7 @@ export default function AuthScreen({ onMockLogin }) {
 
     try {
       if (isSignup) {
+        setOnboardingIntent(intent);
         const { data, error: signupError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -144,14 +151,14 @@ export default function AuthScreen({ onMockLogin }) {
 
         // Check if email confirmation is required
         if (data?.user?.identities?.length === 0) {
-          setError("Ya existe una cuenta con este email. Probá iniciar sesión.");
+          setError("Ya existe una cuenta con este email. Intenta iniciar sesión.");
         } else if (data?.user?.confirmed_at) {
-          track("signup_complete", { has_invite: Boolean(invite), mode: "auto_confirmed" }, { dedupe: "milestone" });
-          setNotice("Cuenta creada. Podés empezar a usar la app.");
+          track("signup_complete", { has_invite: Boolean(invite), mode: "auto_confirmed", user_intent: intent }, { dedupe: "milestone" });
+          setNotice("Cuenta creada. Ya puedes empezar a usar F5 Manager.");
         } else {
-          track("signup_complete", { has_invite: Boolean(invite), mode: "email_confirm" }, { dedupe: "milestone" });
+          track("signup_complete", { has_invite: Boolean(invite), mode: "email_confirm", user_intent: intent }, { dedupe: "milestone" });
           setNotice(
-            "Cuenta creada. Revisá tu correo para confirmar tu email. Si no lo encontrás, hacé clic en reenviar.",
+            "Cuenta creada. Revisa tu correo y confirma tu email. Si no lo encuentras, revisa spam o pide que lo reenviemos.",
           );
         }
       } else {
@@ -163,7 +170,7 @@ export default function AuthScreen({ onMockLogin }) {
         if (loginError) {
           if (loginError.message.includes("Email not confirmed")) {
             setError(
-              "Tu email no está confirmado. Revisá tu correo o hacé clic en reenviar confirmación.",
+              "Tu email no está confirmado. Revisa tu correo o pide que reenviemos la confirmación.",
             );
           } else {
             throw loginError;
@@ -177,156 +184,171 @@ export default function AuthScreen({ onMockLogin }) {
     }
   }
 
-  return (
-    <div className="app auth-shell">
-      <section className="panel auth-panel">
-        <img className="auth-brand-mark" src="/brand/f5-club.svg" alt="F5Manager" />
-        <div>
-          <p className="eyebrow">f5manager</p>
-          <h1>{import.meta.env.DEV && !hasSupabaseConfig ? "Modo Demo Sandbox" : isReset ? "Recuperar acceso" : isSignup ? "Crear cuenta" : "Entrar"}</h1>
-          {isSignup && !invite && <p className="muted auth-lede">Gratis. Organizá partidos, confirmaciones y equipos con tu grupo, desde el teléfono.</p>}
-        </div>
-        {invite?.name && (
-          <div className="alert success auth-invite" role="status">
-            Te invitaron a <b>«{invite.name}»</b>. Creá tu cuenta (o entrá si ya tenés una) y quedás dentro del grupo; el organizador te activa para jugar.
-          </div>
-        )}
-        {invite?.generic && (
-          <div className="alert success auth-invite" role="status">
-            Te invitaron a un grupo de F5 Manager. Creá tu cuenta (o entrá si ya tenés una) y quedás dentro del grupo; el organizador te activa para jugar.
-          </div>
-        )}
-        {invite?.invalid && (
-          <div className="alert error auth-invite" role="alert">
-            Este enlace de invitación no es válido o el grupo ya no existe. Pedile al organizador un enlace nuevo. Igual podés crear tu cuenta.
-          </div>
-        )}
+  const demoOnly = !hasSupabaseConfig;
+  const title = import.meta.env.DEV && demoOnly
+    ? "Modo demo"
+    : isReset ? "Recupera tu acceso" : isSignup ? "Crea tu cuenta" : "Inicia sesión";
+  const eyebrow = isReset ? "Contraseña" : isSignup ? (intent === "player" ? "Jugador · gratis" : "Organizador") : "Bienvenido de vuelta";
+  const lede = isReset
+    ? "Te enviaremos un enlace a tu correo para crear una contraseña nueva."
+    : isSignup
+      ? (invite
+        ? null
+        : intent === "player"
+          ? "Gratis para siempre: confirma tu asistencia, mira los equipos y sigue tus estadísticas."
+          : "Arma tu grupo en minutos: partidos, confirmaciones, equipos y cobros en un solo lugar.")
+      : "Entra para confirmar asistencia, ver los equipos y organizar tu grupo.";
 
-        {!hasSupabaseConfig ? (
-          <div style={{ marginTop: "1rem", display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-            <div className="alert info" style={{ borderLeft: "4px solid var(--primary)", background: "rgba(16, 185, 129, 0.05)", padding: "1rem", borderRadius: "8px", fontSize: "0.9rem", textAlign: "left" }}>
-              <strong style={{ color: "var(--primary)", display: "block", marginBottom: "0.25rem" }}>Base de datos desconectada</strong>
-              <span style={{ color: "var(--text-muted)", lineHeight: "1.4" }}>
-                {import.meta.env.DEV ? "Puedes explorar la aplicación con datos locales." : "El inicio de sesión no está disponible en este momento."}
-              </span>
-            </div>
-            {import.meta.env.DEV && onMockLogin && (
-              <button
-                type="button"
-                className="primary-button"
-                style={{ width: "100%", background: "#10b981", color: "#ffffff", border: "none", padding: "0.75rem", borderRadius: "8px", fontWeight: "600", cursor: "pointer" }}
-                onClick={onMockLogin}
-              >
-                🛠️ Iniciar Demostración Local
-              </button>
-            )}
-          </div>
-        ) : (
-          <>
-            {!isReset && <div className="segmented-control">
-              <button
-                className={classNames(!isSignup && "is-active")}
-                type="button"
-                onClick={() => setMode("login")}
-              >
+  function switchMode(next) {
+    setMode(next);
+    setNotice("");
+    setError("");
+  }
+
+  return (
+    <AuthLayout view={isReset ? "reset" : isSignup ? "signup" : "login"} eyebrow={eyebrow} title={title} lede={lede}>
+      {invite?.name && (
+        <AuthNotice tone="success" className="auth-invite">
+          <span>Te invitaron a <b>«{invite.name}»</b>. Crea tu cuenta (o entra si ya tienes una) y quedas dentro del grupo; el organizador te activa para jugar. Para jugadores es gratis.</span>
+        </AuthNotice>
+      )}
+      {invite?.generic && (
+        <AuthNotice tone="success" className="auth-invite">
+          Te invitaron a un grupo de F5 Manager. Crea tu cuenta (o entra si ya tienes una) y quedas dentro del grupo; el organizador te activa para jugar. Para jugadores es gratis.
+        </AuthNotice>
+      )}
+      {invite?.invalid && (
+        <AuthNotice tone="error" className="auth-invite">
+          Este enlace de invitación no es válido o el grupo ya no existe. Pide al organizador un enlace nuevo. Igual puedes crear tu cuenta.
+        </AuthNotice>
+      )}
+
+      {demoOnly ? (
+        <>
+          <AuthNotice tone="info">
+            <b>Base de datos desconectada.</b>{" "}
+            {import.meta.env.DEV ? "Puedes explorar la aplicación con datos locales." : "El inicio de sesión no está disponible en este momento. Intenta de nuevo en unos minutos."}
+          </AuthNotice>
+          {import.meta.env.DEV && onMockLogin && (
+            <AuthSubmit type="button" onClick={onMockLogin}>Iniciar demostración local</AuthSubmit>
+          )}
+        </>
+      ) : (
+        <>
+          {!isReset && (
+            <div className="f5a-tabs" role="group" aria-label="Elegir acción">
+              <button className={classNames(!isSignup && "is-active")} type="button" aria-pressed={!isSignup} onClick={() => switchMode("login")}>
                 Entrar
               </button>
-              <button
-                className={classNames(isSignup && "is-active")}
-                type="button"
-                onClick={() => setMode("signup")}
-              >
-                Registrarme
+              <button className={classNames(isSignup && "is-active")} type="button" aria-pressed={isSignup} onClick={() => switchMode("signup")}>
+                Crear cuenta
               </button>
-            </div>}
+            </div>
+          )}
 
-            {error && <div className="alert error" role="alert">{error}</div>}
-            {notice && <div className="alert success" role="status">{notice}</div>}
+          {isSignup && !invite && (
+            <fieldset className="f5a-roles">
+              <legend>¿Cómo vas a usar F5 Manager?</legend>
+              <label className="f5a-role" data-intent="player">
+                <input type="radio" name="f5-intent" value="player" checked={intent === "player"} onChange={() => setIntent("player")} />
+                <span className="f5a-role-title"><Shirt size={18} aria-hidden="true" /> Voy a jugar</span>
+                <span className="f5a-role-tag">Gratis</span>
+                <span className="f5a-role-desc">Me sumo a un grupo con una invitación.</span>
+              </label>
+              <label className="f5a-role" data-intent="organizer">
+                <input type="radio" name="f5-intent" value="organizer" checked={intent === "organizer"} onChange={() => setIntent("organizer")} />
+                <span className="f5a-role-title"><Megaphone size={18} aria-hidden="true" /> Organizo un grupo</span>
+                <span className="f5a-role-desc">Partidos, equipos, cobros y estadísticas.</span>
+              </label>
+            </fieldset>
+          )}
 
-            {!isReset && <button
-              className="google-button"
-              disabled={submitting}
-              type="button"
-              onClick={signInWithGoogle}
-            >
-              Continuar con Google
-            </button>}
+          {error && <AuthNotice tone="error">{error}</AuthNotice>}
+          {notice && <AuthNotice tone="success">{notice}</AuthNotice>}
 
-            {mode === "login" && (
-              <button
-                className="secondary-button resend-button"
-                disabled={resendingEmail}
-                type="button"
-                onClick={resendConfirmationEmail}
-              >
-                {resendingEmail ? "Reenviando..." : "Reenviar email de confirmación"}
-              </button>
-            )}
-
-            {!isReset && <div className="auth-divider">
-              <span>o usá email</span>
-            </div>}
-
-            {isReset ? (
-              <form className="form-grid auth-form" onSubmit={requestReset}>
-                <p className="muted">Te mandamos un enlace a tu correo para crear una contraseña nueva.</p>
-                <label>
-                  Email
-                  <input autoComplete="email" inputMode="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-                </label>
-                <button disabled={submitting} type="submit">{submitting ? "Enviando..." : "Enviarme el enlace"}</button>
-                <button type="button" className="secondary-button" onClick={() => { setMode("login"); setNotice(""); setError(""); }}>Volver a entrar</button>
-              </form>
-            ) : (
-            <form className="form-grid auth-form" onSubmit={submit}>
+          {isReset ? (
+            <form className="f5a-form auth-form" onSubmit={requestReset} noValidate>
               <label>
                 Email
-                <input
-                  autoComplete="email"
-                  inputMode="email"
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
+                <input autoComplete="email" inputMode="email" type="email" placeholder="tu@email.com" value={email} onChange={(event) => setEmail(event.target.value)} />
               </label>
-              <label>
-                Contraseña
-                <input
-                  autoComplete={isSignup ? "new-password" : "current-password"}
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-              </label>
-              <button disabled={submitting} type="submit">
-                {submitting ? "Procesando..." : isSignup ? "Crear mi cuenta" : "Entrar"}
-              </button>
-              {!isSignup && (
-                <button type="button" className="auth-link" onClick={() => { setMode("reset"); setNotice(""); setError(""); }}>
-                  ¿Olvidaste tu contraseña?
+              <AuthSubmit busy={submitting} busyLabel="Enviando enlace…">Enviarme el enlace</AuthSubmit>
+              <button type="button" className="f5a-link" onClick={() => switchMode("login")}>Volver a iniciar sesión</button>
+            </form>
+          ) : (
+            <>
+              <AuthSubmit type="button" variant="google" busy={false} disabled={submitting} onClick={signInWithGoogle}>
+                <GoogleMark /> Continuar con Google
+              </AuthSubmit>
+
+              <div className="f5a-divider"><span>o con tu email</span></div>
+
+              <form className="f5a-form auth-form" onSubmit={submit} noValidate>
+                <label>
+                  Email
+                  <input
+                    autoComplete="email"
+                    inputMode="email"
+                    type="email"
+                    placeholder="tu@email.com"
+                    value={email}
+                    aria-invalid={error && !email.trim() ? "true" : undefined}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Contraseña
+                  <input
+                    autoComplete={isSignup ? "new-password" : "current-password"}
+                    type="password"
+                    placeholder={isSignup ? "Mínimo 6 caracteres" : "Tu contraseña"}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </label>
+                <AuthSubmit busy={submitting} busyLabel={isSignup ? "Creando tu cuenta…" : "Entrando…"}>
+                  {isSignup ? "Crear mi cuenta" : "Entrar"}
+                </AuthSubmit>
+                {!isSignup && (
+                  <button type="button" className="f5a-link" onClick={() => switchMode("reset")}>
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                )}
+              </form>
+
+              {mode === "login" && (
+                <button className="f5a-link is-muted resend-button" disabled={resendingEmail} type="button" onClick={resendConfirmationEmail}>
+                  {resendingEmail ? "Reenviando…" : "¿No te llegó el email de confirmación? Reenviar"}
                 </button>
               )}
-            </form>
-            )}
 
-            {import.meta.env.DEV && onMockLogin && (
-              <div style={{ marginTop: "2rem", textAlign: "center", borderTop: "1px solid var(--border)", paddingTop: "1.5rem" }}>
-                <p className="muted" style={{ fontSize: "0.85rem", marginBottom: "0.75rem" }}>
-                  Entorno Local Detectado:
+              {isSignup && (
+                <p className="f5a-legal">
+                  Al crear tu cuenta aceptas los <a href="/terminos" target="_blank" rel="noopener">Términos</a> y la <a href="/privacidad" target="_blank" rel="noopener">Política de privacidad</a>.
                 </p>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  style={{ width: "100%", background: "#10b981", color: "#ffffff", border: "none" }}
-                  onClick={onMockLogin}
-                >
-                  🛠️ Entrar en Modo Demo / Desarrollo
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-    </div>
+              )}
+            </>
+          )}
+
+          {import.meta.env.DEV && onMockLogin && (
+            <div className="f5a-dev">
+              Entorno local detectado
+              <AuthSubmit type="button" variant="ghost" onClick={onMockLogin}>Entrar en modo demo</AuthSubmit>
+            </div>
+          )}
+        </>
+      )}
+    </AuthLayout>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </svg>
   );
 }

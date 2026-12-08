@@ -755,7 +755,9 @@ export default function App() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (["/proof", "/guest", "/reserve"].some((prefix) => window.location.pathname.startsWith(prefix))) return;
-    if (["not-found", "blog-post", "landing", "landing-gt", "landing-sv"].includes(page)) return;
+    // The sign-in screen keeps its own query (?modo=registro, ?perfil=, UTMs); signed-in
+    // visitors on /login are redirected by the effect above.
+    if (["not-found", "blog-post", "landing", "landing-gt", "landing-sv", "auth"].includes(page)) return;
 
     const currentParams = new URLSearchParams(window.location.search);
     if ((currentParams.has("group") && !activeGroupId) || (currentParams.has("match") && !selectedMatchId)) {
