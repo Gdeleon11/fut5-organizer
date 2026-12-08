@@ -694,9 +694,13 @@ export default function App() {
   }, [session?.user?.id]);
 
   // Signed in on /login or / → the dashboard (replace, so Back does not bounce to an empty page).
+  // Preserve query params (?group=, ?match=, UTMs) so invite links survive ProfileForm onboarding!
   useEffect(() => {
     if (!session || isDemoMode || !["auth", "landing"].includes(page)) return;
-    if (typeof window !== "undefined") window.history.replaceState({}, "", "/partidos");
+    if (typeof window !== "undefined") {
+      const search = window.location.search || "";
+      window.history.replaceState({}, "", `/partidos${search}`);
+    }
     setPage("matches");
   }, [session, isDemoMode, page]);
 
@@ -921,18 +925,24 @@ export default function App() {
     onPhase?.("groups");
     const params = typeof window === "undefined"
       ? new URLSearchParams() : new URLSearchParams(window.location.search);
-    const sharedGroupId = params.get("group");
+    let storedInvite = "";
+    try { storedInvite = typeof window !== "undefined" ? window.sessionStorage.getItem("f5_invited_group_id") || "" : ""; } catch {}
+    const sharedGroupId = params.get("group") || storedInvite || null;
     let rows = await api.listMyGroups(currentProfile.id);
     if (sharedGroupId && !rows.some((m) => m.group_id === sharedGroupId)) {
       try {
         await api.joinGroup(sharedGroupId, currentProfile.id);
+        try { window.sessionStorage.removeItem("f5_invited_group_id"); } catch {}
         rows = await api.listMyGroups(currentProfile.id);
         const joined = rows.find((m) => m.group_id === sharedGroupId)?.groups?.name;
         setNotice(`Te uniste a «${joined || "el grupo"}». El organizador tiene que activarte para que puedas confirmar partidos.`);
       } catch (joinError) {
+        try { window.sessionStorage.removeItem("f5_invited_group_id"); } catch {}
         console.warn("Invitation link could not be used:", joinError?.message);
         setError("Ese enlace de invitación no es válido o el grupo ya no existe. Pídele al organizador un enlace nuevo, o crea tu propio grupo.");
       }
+    } else if (sharedGroupId) {
+      try { window.sessionStorage.removeItem("f5_invited_group_id"); } catch {}
     }
     setMemberships(rows);
     if (rows.length === 0) {

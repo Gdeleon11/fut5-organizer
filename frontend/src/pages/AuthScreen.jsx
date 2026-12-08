@@ -66,7 +66,9 @@ export default function AuthScreen({ onMockLogin }) {
   // Invitation links (?group=…): say which group invited you before you create the account.
   useEffect(() => {
     const groupId = invitedGroupId();
-    if (!groupId || !hasSupabaseConfig) return;
+    if (!groupId) return;
+    try { window.sessionStorage.setItem("f5_invited_group_id", groupId); } catch {}
+    if (!hasSupabaseConfig) return;
     api.searchGroups(groupId)
       .then((rows) => {
         const g = (rows || []).find((r) => r.id === groupId);
