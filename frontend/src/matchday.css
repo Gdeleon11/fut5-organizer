@@ -671,9 +671,13 @@ html[data-f5-palette="light"] .md-workspace main [style*="color: white"]:not([st
 /* Mobile: keep the hero + main action inside the first viewport. */
 @media (max-width: 480px) {
   .md-app .f5-brand-text { display: none; }
-  .md-app .f5-app-header { flex-wrap: nowrap; }
-  .md-app .f5-shell-actions { flex-wrap: nowrap; min-inline-size: 0; }
-  .md-app .f5-group-select-wrapper select { max-inline-size: 150px; }
+  .md-app .f5-app-header { flex-wrap: nowrap; gap: 6px; padding-inline: 10px; }
+  .md-app .f5-brand { flex-shrink: 0; }
+  .md-app .f5-shell-actions { flex-wrap: nowrap; min-inline-size: 0; flex: 1 1 auto; justify-content: flex-end; gap: 6px; }
+  .md-app .f5-group-select-wrapper { min-inline-size: 0; flex: 1 1 auto; max-inline-size: 138px; }
+  .md-app .f5-group-select-wrapper select { max-inline-size: 100%; width: 100%; padding-inline: 10px 26px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .md-app .f5-shell-actions button,
+  .md-app .f5-shell-actions a { white-space: nowrap; flex-shrink: 0; }
   .mde-hero { padding-block: 14px 16px; }
   .mde-hero .mde-day { font-size: 76px; }
   .mde-hero .mde-mon { font-size: 18px; }

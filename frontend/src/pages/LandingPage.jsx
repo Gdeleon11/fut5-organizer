@@ -276,28 +276,31 @@ export default function LandingPage({ onLogin, onNavigate, region = "intl" }) {
 
       {/* Selector de país / región (manual, recuerda preferencia) */}
       {countryResolved && (
-        <div style={{ padding: "0.75rem 1.5rem", background: "var(--surface-1, #0f172a)", borderBottom: "1px solid var(--border, rgba(255,255,255,0.05))" }}>
-          <div style={{ maxWidth: "1100px", margin: "0 auto", display: "flex", alignItems: "center", gap: "0.75rem", fontSize: "0.85rem", color: "var(--text-muted, #94a3b8)" }}>
-            <span style={{ fontWeight: 700, color: "var(--text, #ffffff)" }}>Región:</span>
+        <div style={{ padding: "0.75rem 1.25rem", background: "var(--surface-1, #0f172a)", borderBottom: "1px solid var(--border, rgba(255,255,255,0.05))" }}>
+          <div style={{ maxWidth: "1100px", margin: "0 auto", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.45rem 0.6rem", fontSize: "0.85rem", color: "var(--text-muted, #94a3b8)" }}>
+            <span style={{ fontWeight: 700, color: "var(--text, #ffffff)", whiteSpace: "nowrap" }}>Región:</span>
             {AVAILABLE_COUNTRIES.map((c) => (
               <button
                 key={c.code}
                 type="button"
                 onClick={() => handleCountrySelect(c.code)}
                 style={{
-                  padding: "0.25rem 0.6rem",
-                  borderRadius: 6,
+                  padding: "0.3rem 0.65rem",
+                  borderRadius: 8,
                   border: `1px solid ${country === c.code ? "#39e55a" : "transparent"}`,
-                  background: country === c.code ? "rgba(16, 185, 129, 0.15)" : "transparent",
+                  background: country === c.code ? "rgba(57, 229, 90, 0.14)" : "transparent",
                   color: country === c.code ? "#ffffff" : "inherit",
                   cursor: "pointer",
-                  fontSize: "0.85rem",
+                  fontSize: "0.82rem",
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                  minHeight: "32px",
                 }}
               >
                 {c.label}
               </button>
             ))}
-            <span style={{ marginLeft: "auto", fontSize: "0.75rem", opacity: 0.7 }}>
+            <span style={{ marginLeft: "auto", fontSize: "0.75rem", opacity: 0.7, whiteSpace: "nowrap" }}>
               Expresión local: "{countryExpression}"
             </span>
           </div>

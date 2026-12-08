@@ -38,7 +38,7 @@ export function AppHeader({
         />
         <div className="f5-brand-text">
           <span className="f5-brand-name">F5Manager</span>
-          <span className="f5-brand-sub">Chamuscas Inteligentes</span>
+          <span className="f5-brand-sub">Fútbol Organizado</span>
         </div>
       </div>
 
