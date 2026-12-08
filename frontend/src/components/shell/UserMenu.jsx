@@ -72,7 +72,7 @@ export function UserMenu({
               maxWidth: "130px",
             }}
           >
-            {preferredPositionShort} · OVR {userRating}
+            {preferredPositionShort}{userRating != null ? ` · OVR ${userRating}` : " · Sin rating"}
           </span>
         </div>
         <ChevronDown
@@ -94,7 +94,7 @@ export function UserMenu({
               {displayName(profile)}
             </span>
             <span style={{ color: "var(--primary)", fontSize: "0.72rem", fontWeight: "600" }}>
-              {preferredPositionShort} · OVR {userRating}
+              {preferredPositionShort}{userRating != null ? ` · OVR ${userRating}` : " · Sin rating"}
             </span>
           </div>
 

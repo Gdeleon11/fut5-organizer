@@ -37,7 +37,7 @@ export const usedPoints = (s = {}) => STYLE_KEYS.reduce((t, { key }) => t + (Num
 export function validateStyle(style, primary) {
   for (const { key, label } of STYLE_KEYS) {
     const v = Number(style?.[key]);
-    if (!Number.isInteger(v) || v < 0 || v > STYLE_POINTS) return `${label}: usá un número entero entre 0 y ${STYLE_POINTS}.`;
+    if (!Number.isInteger(v) || v < 0 || v > STYLE_POINTS) return `${label}: usa un número entero entre 0 y ${STYLE_POINTS}.`;
   }
   const used = usedPoints(style);
   if (used !== STYLE_POINTS) return used < STYLE_POINTS ? `Te faltan repartir ${STYLE_POINTS - used} puntos.` : `Te pasaste por ${used - STYLE_POINTS} puntos.`;

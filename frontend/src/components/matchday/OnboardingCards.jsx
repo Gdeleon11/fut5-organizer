@@ -1,18 +1,19 @@
 import { useState } from "react";
-import { Check, Link2, MessageCircle, Sparkles, UserCheck, X } from "lucide-react";
+import { CalendarPlus, Check, Link2, MessageCircle, Sparkles, UserCheck, X } from "lucide-react";
 import { copyToClipboard, displayName, waUrl } from "../../utils.js";
 import { track } from "../../analytics.js";
 
 /**
  * First-steps cards on Partidos (both designs). Only real data, nothing simulated:
- *  - invite: admins of a group with few active players get the WhatsApp invitation right there;
+ *  - invite: admins of a group with few active players get the WhatsApp/copy invitation right there
+ *    plus an immediate next-step CTA to create the first match (never forcing invite or payment first);
  *  - pending: admins see who joined by link and activate them with one tap;
  *  - style: optional nudge to create the Mi FIFA style (dismissible, never required).
  */
-export default function OnboardingCards({ invite, pending, styleTip }) {
+export default function OnboardingCards({ invite, pending, styleTip, nextAction }) {
   const [copied, setCopied] = useState(false);
   const [busyId, setBusyId] = useState(null);
-  const show = invite || pending?.members?.length || styleTip;
+  const show = invite || pending?.members?.length || styleTip || nextAction;
   if (!show) return null;
 
   return (
@@ -38,8 +39,14 @@ export default function OnboardingCards({ invite, pending, styleTip }) {
 
       {invite && (
         <section className="ob-card is-invite" aria-labelledby="ob-invite-t" data-onboarding-card="invite">
-          <h2 id="ob-invite-t"><MessageCircle size={18} aria-hidden="true" /> Invita a tu grupo</h2>
-          <p>Envía el enlace por WhatsApp. Cada jugador crea su cuenta en un minuto y tú lo activas desde aquí.</p>
+          <h2 id="ob-invite-t">
+            <MessageCircle size={18} aria-hidden="true" />{" "}
+            {invite.groupName ? `Invita jugadores gratis a «${invite.groupName}»` : "Invita jugadores gratis a tu grupo"}
+          </h2>
+          <p>
+            Comparte este enlace para que tus jugadores entren gratis directo a tu grupo y tú los actives aquí.
+            Si un amigo quiere organizar su propio grupo, puede crearlo en f5manager.lat.
+          </p>
           <div className="ob-actions">
             <a
               className="md-btn md-btn-accent fx-btn-sm"
@@ -58,6 +65,33 @@ export default function OnboardingCards({ invite, pending, styleTip }) {
                 window.setTimeout(() => setCopied(false), 1600);
               }}>
               <Link2 size={15} aria-hidden="true" /> {copied ? "Enlace copiado" : "Copiar enlace"}
+            </button>
+            {nextAction && (
+              <button
+                type="button"
+                className="md-btn md-btn-ghost fx-btn-sm"
+                data-onboarding-next="create-match"
+                onClick={nextAction.onClick}
+              >
+                <CalendarPlus size={15} aria-hidden="true" /> {nextAction.label}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {!invite && nextAction && (
+        <section className="ob-card is-invite" aria-labelledby="ob-next-t" data-onboarding-card="next-match">
+          <h2 id="ob-next-t"><CalendarPlus size={18} aria-hidden="true" /> Siguiente paso: crea tu primer partido</h2>
+          <p>Programa fecha, hora y cancha para abrir la convocatoria de tu grupo.</p>
+          <div className="ob-actions">
+            <button
+              type="button"
+              className="md-btn md-btn-accent fx-btn-sm"
+              data-onboarding-next="create-match"
+              onClick={nextAction.onClick}
+            >
+              <CalendarPlus size={15} aria-hidden="true" /> {nextAction.label}
             </button>
           </div>
         </section>

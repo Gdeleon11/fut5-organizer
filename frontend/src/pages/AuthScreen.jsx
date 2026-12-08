@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { hasSupabaseConfig, supabase } from "../supabaseClient.js";
+import { fetchAuthProviderSettings, hasSupabaseConfig, supabase } from "../supabaseClient.js";
 import { api } from "../api.js";
 import { authErrorMessage, invitedGroupId } from "../authMessages.js";
 import { classNames } from "../utils.js";
@@ -24,10 +24,44 @@ export default function AuthScreen({ onMockLogin }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [resendingEmail, setResendingEmail] = useState(false);
+  const [googleAvailable, setGoogleAvailable] = useState(false);
   // Recorrido elegido al registrarse: una invitación siempre es de jugador.
   const [intent, setIntent] = useState(() => getOnboardingIntent() || "organizer");
   const isSignup = mode === "signup";
   const isReset = mode === "reset";
+
+  // Check whether Google OAuth is actually enabled in the active Supabase project
+  // before rendering the Google CTA (avoids raw 400 "provider is not enabled").
+  useEffect(() => {
+    if (!hasSupabaseConfig) return undefined;
+    let alive = true;
+    fetchAuthProviderSettings().then((settings) => {
+      if (alive) setGoogleAvailable(Boolean(settings?.google));
+    });
+    return () => { alive = false; };
+  }, []);
+
+  // Surface OAuth callback errors inside the app instead of failing silently.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const search = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+    const rawErr =
+      search.get("error_description") ||
+      search.get("error") ||
+      hashParams.get("error_description") ||
+      hashParams.get("error");
+    if (!rawErr) return;
+    setError(authErrorMessage(rawErr));
+    const cleanUrl = new URL(window.location.href);
+    cleanUrl.searchParams.delete("error");
+    cleanUrl.searchParams.delete("error_code");
+    cleanUrl.searchParams.delete("error_description");
+    if (hashParams.has("error") || hashParams.has("error_description")) {
+      cleanUrl.hash = "";
+    }
+    window.history.replaceState({}, "", cleanUrl.toString());
+  }, []);
 
   // Invitation links (?group=…): say which group invited you before you create the account.
   useEffect(() => {
@@ -66,12 +100,20 @@ export default function AuthScreen({ onMockLogin }) {
     if (typeof window === "undefined") return undefined;
     const redirectUrl = new URL(window.location.href);
     redirectUrl.hash = "";
+    // Preserve organizer/player intent across email confirmation or OAuth on another device.
+    if (isSignup && !invite && intent && !redirectUrl.searchParams.get("perfil")) {
+      redirectUrl.searchParams.set("perfil", intent);
+    }
     return redirectUrl.toString();
   }
 
   async function signInWithGoogle() {
     setNotice("");
     setError("");
+    if (!googleAvailable) {
+      setError(authErrorMessage("provider is not enabled"));
+      return;
+    }
     setSubmitting(true);
     if (isSignup) setOnboardingIntent(intent);
 
@@ -79,7 +121,7 @@ export default function AuthScreen({ onMockLogin }) {
       const { error: googleError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: currentRedirectUrl(), // preserve /proof, ?group= and ?match= params
+          redirectTo: currentRedirectUrl(), // preserve /proof, ?group=, ?match= and ?perfil= params
           queryParams: {
             prompt: "select_account",
           },
@@ -152,11 +194,21 @@ export default function AuthScreen({ onMockLogin }) {
         // Check if email confirmation is required
         if (data?.user?.identities?.length === 0) {
           setError("Ya existe una cuenta con este email. Intenta iniciar sesión.");
-        } else if (data?.user?.confirmed_at) {
-          track("signup_complete", { has_invite: Boolean(invite), mode: "auto_confirmed", user_intent: intent }, { dedupe: "milestone" });
+        } else if (data?.user?.confirmed_at || data?.user?.email_confirmed_at) {
+          track(
+            "signup_complete",
+            { has_invite: Boolean(invite), mode: "auto_confirmed", user_intent: intent },
+            { dedupe: data?.user?.id ? `user:${data.user.id}` : "milestone" },
+          );
           setNotice("Cuenta creada. Ya puedes empezar a usar F5 Manager.");
         } else {
-          track("signup_complete", { has_invite: Boolean(invite), mode: "email_confirm", user_intent: intent }, { dedupe: "milestone" });
+          // Email confirmation still pending: record signup requested, NOT signup_complete.
+          // signup_complete fires once the user confirms and signs in (deduplicated per user).
+          track(
+            "signup_start",
+            { step: "email_requested", has_invite: Boolean(invite), mode: "email_confirm", user_intent: intent },
+            { dedupe: "session" },
+          );
           setNotice(
             "Cuenta creada. Revisa tu correo y confirma tu email. Si no lo encuentras, revisa spam o pide que lo reenviemos.",
           );
@@ -277,11 +329,15 @@ export default function AuthScreen({ onMockLogin }) {
             </form>
           ) : (
             <>
-              <AuthSubmit type="button" variant="google" busy={false} disabled={submitting} onClick={signInWithGoogle}>
-                <GoogleMark /> Continuar con Google
-              </AuthSubmit>
+              {googleAvailable && (
+                <>
+                  <AuthSubmit type="button" variant="google" busy={false} disabled={submitting} onClick={signInWithGoogle}>
+                    <GoogleMark /> Continuar con Google
+                  </AuthSubmit>
 
-              <div className="f5a-divider"><span>o con tu email</span></div>
+                  <div className="f5a-divider"><span>o con tu email</span></div>
+                </>
+              )}
 
               <form className="f5a-form auth-form" onSubmit={submit} noValidate>
                 <label>

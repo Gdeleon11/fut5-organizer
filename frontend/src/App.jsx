@@ -54,7 +54,10 @@ import { hasSupabaseConfig, supabase } from "./supabaseClient.js";
 import { activeReservationStatus, canUseReservationAssistant } from "./reservationAssistant.js";
 import { canAccessMatch, collectGroupTags } from "./tags.js";
 import { appShareUrl, classNames, displayName, formatMatchDate, groupInvitationText, profileComplete, roleLabel } from "./utils.js";
+import { invitedGroupId } from "./authMessages.js";
+import { getOnboardingIntent } from "./onboardingIntent.js";
 import { track } from "./analytics.js";
+import { calculateFifaStats } from "./components/FifaCard.jsx";
 import OnboardingCards from "./components/matchday/OnboardingCards.jsx";
 import { AppHeader, AppSidebar, MobileBottomNav, DevRoleBanner } from "./components/shell/index.js";
 import { AppearanceScope, useAppearance } from "./appearance/AppearanceProvider.jsx";
@@ -63,8 +66,8 @@ import { AppearanceScope, useAppearance } from "./appearance/AppearanceProvider.
 function ConfigMissing() {
   return (
     <ShellMessage
-      title="Conectá Supabase"
-      message="Agregá VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY, luego reiniciá Vite."
+      title="Conecta Supabase"
+      message="Agrega VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY, luego reinicia Vite."
     />
   );
 }
@@ -890,6 +893,20 @@ export default function App() {
     try {
       const p = await api.ensureProfile(user);
       setProfile(p);
+      // Record confirmed signup once per user (covers email confirmation and Google OAuth;
+      // never fires on unconfirmed signups or returning accounts with completed profiles).
+      if (!profileComplete(p) && (user?.email_confirmed_at || user?.confirmed_at)) {
+        const provider = user?.app_metadata?.provider || "email";
+        track(
+          "signup_complete",
+          {
+            has_invite: Boolean(invitedGroupId()),
+            mode: provider === "google" ? "google_oauth" : "email_confirmed",
+            user_intent: getOnboardingIntent() || "organizer",
+          },
+          { dedupe: `user:${user.id}` },
+        );
+      }
       if (profileComplete(p)) await initializeWorkspace(p, setBootPhase);
       setBootPhase("ready");
     } catch (err) {
@@ -1092,7 +1109,7 @@ export default function App() {
     setNotice(""); setError(""); setLoading(true);
     try {
       if (isDemoMode) {
-        setNotice("En modo demo trabajás sobre un grupo de prueba; crear grupos nuevos requiere iniciar sesión.");
+        setNotice("En modo demo trabajas sobre un grupo de prueba; crear grupos nuevos requiere iniciar sesión.");
         return;
       }
       const membership = await api.createGroup(profile.id, name);
@@ -1378,7 +1395,7 @@ export default function App() {
     return updated;
   }
 
-  async function saveProfile(payload, avatarFile) {
+  async function saveProfile(payload, avatarFile, stylePayload = null) {
     setNotice(""); setError("");
     try {
       if (isDemoMode) {
@@ -1397,19 +1414,41 @@ export default function App() {
         };
         setProfile(updated);
         setProfiles((c) => c.map((p) => (p.id === updated.id ? updated : p)));
+        if (stylePayload) {
+          setPlayerStyles((prev) => {
+            const next = new Map(prev);
+            next.set(updated.id, { profile_id: updated.id, ...stylePayload });
+            return next;
+          });
+        }
         setNotice("Perfil guardado (Simulación Local).");
         setPage("matches");
         return;
       }
       let updated = await api.updateMyProfile(profile.id, payload);
       if (avatarFile) updated = await api.uploadAvatar(profile.id, avatarFile);
+      if (stylePayload) {
+        try {
+          const savedStyle = await api.savePlayerStyle(updated.id, stylePayload);
+          if (savedStyle) {
+            setPlayerStyles((prev) => {
+              const next = new Map(prev);
+              next.set(updated.id, savedStyle);
+              return next;
+            });
+          }
+        } catch (styleErr) {
+          // Do not block profile completion if player_styles is unavailable.
+          console.warn("No se pudo guardar el estilo inicial:", styleErr?.message);
+        }
+      }
       setProfile(updated);
       setProfiles((c) => c.some((p) => p.id === updated.id)
         ? c.map((p) => (p.id === updated.id ? updated : p)) : [updated]);
       if (activeGroupId) { await loadData(updated, activeGroupId); setPage("matches"); }
       else { const g = await initializeWorkspace(updated); setPage(g ? "matches" : "groups"); }
       setNotice("Perfil guardado.");
-    } catch (err) { setError(err.message); }
+    } catch (err) { setError(err.message); throw err; }
   }
 
   async function signOut() {
@@ -2381,7 +2420,11 @@ export default function App() {
   const preferredPositionShort = currentPlayer?.preferred_position
     ? currentPlayer.preferred_position.substring(0, 3).toUpperCase()
     : "JUG";
-  const userRating = ratingMap.get(currentPlayer?.id)?.rating || 70;
+  const myOfficialRating = ratingMap.get(currentPlayer?.id) || null;
+  const myPlayerSkills = (skills || []).filter((s) => s.player_id === currentPlayer?.id).map((s) => s.skill);
+  const userRating = myOfficialRating
+    ? calculateFifaStats(currentPlayer, myOfficialRating, myPlayerSkills, false, 3, matchStats).overall
+    : null;
 
   return (
     <div className={`app md-app md-design-${appearanceDesign}`}>
@@ -2519,8 +2562,13 @@ export default function App() {
                     onActivate: (id) => updateGroupMember(id, { is_active: true }),
                   } : null}
                   invite={isAdmin && activeGroup && profiles.filter((p) => p?.membership_is_active).length < 4 ? {
+                    groupName: activeGroup.name,
                     text: groupInvitationText(activeGroup),
                     link: appShareUrl(null, activeGroup.id),
+                  } : null}
+                  nextAction={isAdmin && upcomingMatches.length === 0 ? {
+                    label: "Crear primer partido",
+                    onClick: () => window.dispatchEvent(new CustomEvent("f5-open-create-match")),
                   } : null}
                   styleTip={stylesAvailable && !styleTipHidden && currentPlayer?.id && !playerStyles.has(currentPlayer.id) ? {
                     onOpen: () => goToPage("profile", "pb-title"),

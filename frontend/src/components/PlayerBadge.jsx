@@ -11,6 +11,7 @@ function totalStars(rating) {
 }
 
 function getTier(rating) {
+  if (!rating) return { label: "Sin rating", className: "badge-unrated" };
   const total = totalStars(rating);
 
   if (total >= 13) return { label: "Platino", className: "badge-platinum" };

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import MatchForm from "../components/MatchForm.jsx";
 import RecurringConfig from "../components/matchday/RecurringConfig.jsx";
 import { SectionHeader } from "../components/ui/SectionHeader.jsx";
@@ -53,6 +53,18 @@ export default function MatchesPage({
   const { design: preferredDesign } = useAppearance();
   const design = forceDesign || preferredDesign;
   const [showCreate, setShowCreate] = useState(false);
+
+  useEffect(() => {
+    const openCreate = () => {
+      if (!isAdmin) return;
+      setShowCreate(true);
+      window.setTimeout(() => {
+        document.querySelector(".md-create")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    };
+    window.addEventListener("f5-open-create-match", openCreate);
+    return () => window.removeEventListener("f5-open-create-match", openCreate);
+  }, [isAdmin]);
   const [deletingId, setDeletingId] = useState(null);
   const [visiblePastCount, setVisiblePastCount] = useState(HISTORY_PAGE);
   const [historyFrom, setHistoryFrom] = useState("");

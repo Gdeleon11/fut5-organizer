@@ -61,6 +61,9 @@ export async function mockSupabase(context, db = createMockDb()) {
     const url = new URL(req.url());
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
+    if (url.pathname.startsWith("/auth/v1/settings")) {
+      return json({ external: { google: db.googleEnabled !== false, email: true }, mailer_autoconfirm: false });
+    }
     if (url.pathname.startsWith("/auth/v1/token") && db.authError) {
       return json({ error: "invalid_grant", error_description: db.authError, msg: db.authError, code: 400 }, 400);
     }

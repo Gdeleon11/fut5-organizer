@@ -33,7 +33,7 @@ export default function StartupState({ phase, message, onRetry, onSignOut }) {
           lede="Tus datos están seguros y no se modificaron."
         >
           <AuthNotice tone="error">
-            <span>{message || "Hubo un problema de conexión."}</span>
+            <span><strong>No pudimos cargar tu panel.</strong> {message || "Hubo un problema de conexión."}</span>
           </AuthNotice>
           <div className="f5a-actions-row">
             {onRetry && (

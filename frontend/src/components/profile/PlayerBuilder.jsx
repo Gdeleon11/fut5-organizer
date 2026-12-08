@@ -39,7 +39,7 @@ export function PlayerBuilder({ profile, style, onSave, onCancel }) {
 
   return (
     <form className="pb-builder md-form" onSubmit={submit} aria-label="Crear mi estilo">
-      <p className="pb-note">Esto es cómo te ves vos: sirve para armar equipos parejos cuando todavía no hay historial. No cambia tu rating oficial, tus estadísticas ni tus logros.</p>
+      <p className="pb-note">Esto es cómo te ves tú: sirve para armar equipos parejos cuando todavía no hay historial. No cambia tu rating oficial, tus estadísticas ni tus logros.</p>
       {error && <p className="form-message" role="alert">{error}</p>}
       <div className="pb-positions">
         <label>Posición principal
@@ -55,7 +55,7 @@ export function PlayerBuilder({ profile, style, onSave, onCancel }) {
         </label>
       </div>
       <fieldset className="pb-points">
-        <legend>Repartí {STYLE_POINTS} puntos <b className={left === 0 ? "is-ok" : ""} aria-live="polite">{left === 0 ? "Listo" : `Quedan ${left}`}</b></legend>
+        <legend>Reparte {STYLE_POINTS} puntos <b className={left === 0 ? "is-ok" : ""} aria-live="polite">{left === 0 ? "Listo" : `Quedan ${left}`}</b></legend>
         {STYLE_KEYS.map(({ key, label, hint }) => (
           <div className="pb-point" key={key}>
             <span><b>{label}</b><small>{hint}</small></span>
@@ -123,7 +123,7 @@ export function PlayerLayers({ profile, activeGroupId, ratingObj, matches, atten
               </>
             ) : (
               <div className="pb-empty">
-                <p>Contá cómo jugás: posición y en qué sos fuerte. Ayuda a armar equipos parejos desde tu primer partido.</p>
+                <p>Cuenta cómo juegas: posición y en qué eres fuerte. Ayuda a armar equipos parejos desde tu primer partido.</p>
                 {canEdit && <button type="button" className="md-btn md-btn-accent" onClick={() => setEditing(true)}>Crear mi estilo</button>}
               </div>
             )

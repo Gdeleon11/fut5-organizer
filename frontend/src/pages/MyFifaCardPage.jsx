@@ -121,7 +121,7 @@ export default function MyFifaCardPage({
         {
           full_name: fullName.trim(),
           nickname: nickname.trim() || null,
-          phone: phone.trim() || profile?.phone || "555-5555",
+          phone: phone.trim() || null,
           preferred_position: position
         },
         avatarFile
@@ -209,58 +209,61 @@ export default function MyFifaCardPage({
       matchStats={matchStats}
       onLayerData={setLayerData}
       onSavePosition={onSavePosition || ((preferred_position) => onSaveProfile({
-        full_name: profile.full_name, nickname: profile.nickname || null, phone: profile.phone || "555-5555", preferred_position,
+        full_name: profile.full_name, nickname: profile.nickname || null, phone: profile.phone || null, preferred_position,
       }, null))}
     />
   ) : null;
 
-  const sections = (
-    <>
-      {!isCommand && (
-        <section className="pv-section" aria-labelledby="mf-stats-title">
-          <div className="mdd-head"><h2 id="mf-stats-title">Estadísticas verificadas</h2><small>Registradas en partidos del grupo</small></div>
-          <StatTiles stats={stats} variant={variant} />
-        </section>
-      )}
-      <section className="pv-section" aria-labelledby="mf-attr-title">
-        <div className="mdd-head"><h2 id="mf-attr-title">Atributos</h2><small>Según estrellas, capacidades y estadísticas</small></div>
+  const statsStrip = !isCommand ? (
+    <section className="pv-section mf-full" aria-labelledby="mf-stats-title">
+      <div className="mdd-head"><h2 id="mf-stats-title">Estadísticas verificadas</h2><small>Registradas en partidos del grupo</small></div>
+      <StatTiles stats={stats} variant={variant} />
+    </section>
+  ) : null;
+
+  const sportDetails = (
+    <div className="mf-sport-split mf-full">
+      <section className="pv-section mf-attr-card" aria-labelledby="mf-attr-title">
+        <div className="mdd-head"><h2 id="mf-attr-title">Atributos oficiales</h2><small>Según rating asignado por la administración</small></div>
         <SkillDistribution profile={profile} ratingObj={ratingMap.get(profile?.id)} playerSkills={Array.from(playerSkillsSet)} matchStats={matchStats} />
       </section>
-      <section className="pv-section" aria-labelledby="mf-skills-title">
-        <div className="mdd-head"><h2 id="mf-skills-title">Habilidades especiales</h2><small>{isAdmin ? "Toca para activar o desactivar" : "Asignadas por la administración"}</small></div>
-        {isAdmin ? (
-          <div className="skills-grid-v2 mf-skill-grid">
-            {SKILL_OPTIONS.map((skill) => {
-              const on = playerSkillsSet.has(skill.id);
-              return (
-                <button key={skill.id} type="button" onClick={() => handleSkillToggle(skill.id)} className={`skill-chip ${on ? "is-active" : ""}`} aria-pressed={on}>
-                  <span className="skill-chip-emoji" aria-hidden="true">{skill.emoji}</span>
-                  <span className="skill-chip-text"><strong>{skill.label}</strong><small>{skill.desc}</small></span>
-                  {on && <span className="skill-chip-check" aria-hidden="true">✓</span>}
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <SkillChips skillIds={Array.from(playerSkillsSet)} />
-        )}
-      </section>
-      <section className="pv-section" aria-labelledby="mf-evo-title">
-        <div className="mdd-head"><h2 id="mf-evo-title">Evolución</h2><small>Goles y asistencias por partido</small></div>
-        <EvolutionStrip timeline={timeline} variant={variant} />
-      </section>
-      <section className="pv-section" aria-labelledby="mf-hist-title">
-        <div className="mdd-head"><h2 id="mf-hist-title">Mi historial</h2><small>{myHistory.length} recientes</small></div>
-        {myHistory.length === 0 ? <p className="pf-empty">Aún no tienes asistencias registradas en este grupo.</p> : (
-          <ul className="pv-history">
-            {myHistory.map((a) => {
-              const m = matchById.get(a.match_id);
-              return <li key={a.id}><span>{m ? formatMatchDate(m) : "Partido"}</span><span className={`pv-att is-${a.status}`}>{attendanceLabel(a.status, a.checked_in)}</span></li>;
-            })}
-          </ul>
-        )}
-      </section>
-    </>
+      <div className="mf-sport-stack">
+        <section className="pv-section" aria-labelledby="mf-skills-title">
+          <div className="mdd-head"><h2 id="mf-skills-title">Habilidades especiales</h2><small>{isAdmin ? "Toca para activar o desactivar" : "Asignadas por la administración"}</small></div>
+          {isAdmin ? (
+            <div className="skills-grid-v2 mf-skill-grid">
+              {SKILL_OPTIONS.map((skill) => {
+                const on = playerSkillsSet.has(skill.id);
+                return (
+                  <button key={skill.id} type="button" onClick={() => handleSkillToggle(skill.id)} className={`skill-chip ${on ? "is-active" : ""}`} aria-pressed={on}>
+                    <span className="skill-chip-emoji" aria-hidden="true">{skill.emoji}</span>
+                    <span className="skill-chip-text"><strong>{skill.label}</strong><small>{skill.desc}</small></span>
+                    {on && <span className="skill-chip-check" aria-hidden="true">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <SkillChips skillIds={Array.from(playerSkillsSet)} />
+          )}
+        </section>
+        <section className="pv-section" aria-labelledby="mf-evo-title">
+          <div className="mdd-head"><h2 id="mf-evo-title">Evolución</h2><small>Goles y asistencias por partido</small></div>
+          <EvolutionStrip timeline={timeline} variant={variant} />
+        </section>
+        <section className="pv-section" aria-labelledby="mf-hist-title">
+          <div className="mdd-head"><h2 id="mf-hist-title">Mi historial</h2><small>{myHistory.length} recientes</small></div>
+          {myHistory.length === 0 ? <p className="pf-empty">Aún no tienes asistencias registradas en este grupo.</p> : (
+            <ul className="pv-history">
+              {myHistory.map((a) => {
+                const m = matchById.get(a.match_id);
+                return <li key={a.id}><span>{m ? formatMatchDate(m) : "Partido"}</span><span className={`pv-att is-${a.status}`}>{attendanceLabel(a.status, a.checked_in)}</span></li>;
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
   );
 
   const editForm = (
@@ -323,6 +326,21 @@ export default function MyFifaCardPage({
     </section>
   );
 
+  const accountZone = (
+    <div className="mf-account-zone mf-full" aria-label="Cuenta y administración">
+      <div className="mf-zone-divider">
+        <span>Cuenta y administración</span>
+      </div>
+      <div className="mf-account-grid">
+        {editForm}
+        <div className="mf-account-side">
+          {adminBlock}
+          {accountBlock}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className={`md-matches md-design-${variant} mf-page`} data-design={variant} data-view="mi-fifa">
       {isCommand ? (
@@ -336,12 +354,10 @@ export default function MyFifaCardPage({
               {onOpenAppearance && <AppearanceShortcut onOpen={onOpenAppearance} />}
             </div>
           </div>
-          <div className="pv-cc-grid">
+          <div className="pv-cc-grid mf-grid">
             {playerLayers}
-            {sections}
-            {editForm}
-            {adminBlock}
-            {accountBlock}
+            {sportDetails}
+            {accountZone}
           </div>
         </div>
       ) : (
@@ -355,12 +371,11 @@ export default function MyFifaCardPage({
             </div>
             {cardBlock}
           </header>
-          <div className="pv-ed-body">
+          <div className="pv-ed-body mf-grid">
+            {statsStrip}
             {playerLayers}
-            {sections}
-            {editForm}
-            {adminBlock}
-            {accountBlock}
+            {sportDetails}
+            {accountZone}
           </div>
         </div>
       )}

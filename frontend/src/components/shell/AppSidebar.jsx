@@ -235,14 +235,14 @@ export function AppSidebar({
           type="button"
           className="md-me"
           onClick={() => goToPage("profile")}
-          data-tip={`${name} · ${preferredPositionShort || "JUG"} · OVR ${userRating}`}
+          data-tip={`${name} · ${preferredPositionShort || "JUG"}${userRating != null ? ` · OVR ${userRating}` : " · Sin rating"}`}
           aria-label={`Perfil de ${name}`}
         >
           <Avatar profile={profile} size="sm" />
           <span className="md-me-text">
             <b>{name}</b>
             <small>
-              {preferredPositionShort || "JUG"} · OVR {userRating}
+              {preferredPositionShort || "JUG"}{userRating != null ? ` · OVR ${userRating}` : " · Sin rating"}
             </small>
           </span>
         </button>

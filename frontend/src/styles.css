@@ -2721,6 +2721,12 @@ small, .muted {
   color: #e5e7eb;
 }
 
+.badge-unrated {
+  background: rgba(148, 163, 184, 0.16);
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  color: var(--text-secondary, #cbd5e1);
+}
+
 .player-filter-grid { grid-template-columns: repeat(2, 1fr); }
 
 .role-status-group {
@@ -4148,6 +4154,23 @@ small, .muted {
 }
 .fifa-card-container.special .fifa-divider {
   background: rgba(168, 85, 247, 0.3);
+}
+
+.fifa-card-container.unrated {
+  background: linear-gradient(135deg, rgba(57, 229, 90, 0.72) 0%, #1d3a27 55%, #0e2015 100%);
+  color: #ecfdf5;
+}
+.fifa-card-container.unrated .fifa-card-inner {
+  background: linear-gradient(180deg, #102418 0%, #07120b 100%);
+}
+.fifa-card-container.unrated .fifa-divider {
+  background: rgba(57, 229, 90, 0.28);
+}
+.fifa-card-container.unrated .fifa-logo {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #39e55a;
 }
 
 .fifa-card-inner {

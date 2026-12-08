@@ -145,6 +145,52 @@
 .mf-skill-grid .skill-chip { text-transform: none; letter-spacing: normal; }
 .mf-danger { color: var(--md-bad); }
 .mf-role-form.md-form.form-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr); }
+.mf-full { grid-column: 1 / -1; }
+.mf-sport-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.mf-sport-stack {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.mf-account-zone {
+  display: grid;
+  gap: 18px;
+  margin-block-start: 12px;
+  padding-block-start: 22px;
+  border-block-start: 1px solid var(--md-line-2);
+}
+.mf-zone-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 700 11.5px var(--md-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--md-text-3);
+}
+.mf-zone-divider::after {
+  content: "";
+  flex: 1;
+  block-size: 1px;
+  background: var(--md-line);
+}
+.mf-account-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 22px;
+  align-items: start;
+}
+.mf-account-side {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+.pb-grid .pb-card { height: 100%; }
 
 /* ---------- Ranking ---------- */
 .rk-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-block-end: 20px; }
@@ -196,7 +242,7 @@
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
-  .pv-cc-grid, .pv-ed-body { grid-template-columns: 1fr; }
+  .pv-cc-grid, .pv-ed-body, .mf-sport-split, .mf-account-grid { grid-template-columns: 1fr; }
   .pf-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 899px) {
@@ -219,6 +265,7 @@
   .pf-tiles dd { font-size: 26px; }
   .pv-ed-hero h1 { font-size: 52px; }
   .mf-role-form.md-form.form-grid { grid-template-columns: 1fr; }
+  .pb-record { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rk-table th:nth-child(n+8), .rk-table td:nth-child(n+8) { display: none; }
 }
 

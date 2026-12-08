@@ -45,6 +45,8 @@ export default function SkillDistribution({
   // eslint-disable-next-line no-unused-vars
   const _v = capsVersion;
   const manualCaps = capsToStats(getCapacities(profile?.id));
+  const hasManual = Boolean(manualCaps && Object.values(manualCaps).some((v) => v != null));
+  const hasOfficialRating = isGuest || Boolean(ratingObj) || hasManual;
   const stats = calculateFifaStats(
     profile,
     ratingObj,
@@ -55,17 +57,28 @@ export default function SkillDistribution({
     manualCaps,
   );
 
-  const rank = seasonRank(stats.overall);
+  const rank = hasOfficialRating
+    ? seasonRank(stats.overall)
+    : { label: "Sin rating", key: "unrated", tag: "—" };
 
   // Datos del radar en orden horario: RITMO → TIRO → REGATE → FÍSICO → DEFENSA → PASE
-  const chartData = [
-    { subject: "RITMO", A: stats.pac },
-    { subject: "TIRO", A: stats.sho },
-    { subject: "REGATE", A: stats.dri },
-    { subject: "FÍSICO", A: stats.phy },
-    { subject: "DEFENSA", A: stats.def },
-    { subject: "PASE", A: stats.pas },
-  ];
+  const chartData = hasOfficialRating
+    ? [
+        { subject: "RITMO", A: stats.pac },
+        { subject: "TIRO", A: stats.sho },
+        { subject: "REGATE", A: stats.dri },
+        { subject: "FÍSICO", A: stats.phy },
+        { subject: "DEFENSA", A: stats.def },
+        { subject: "PASE", A: stats.pas },
+      ]
+    : [
+        { subject: "RITMO", A: 50 },
+        { subject: "TIRO", A: 50 },
+        { subject: "REGATE", A: 50 },
+        { subject: "FÍSICO", A: 50 },
+        { subject: "DEFENSA", A: 50 },
+        { subject: "PASE", A: 50 },
+      ];
 
   // Historial (solo para las tarjetas de conteo, no para la gráfica)
   const playerId = profile?.id;
@@ -121,7 +134,7 @@ export default function SkillDistribution({
         </div>
         <div className="skill-stat-card">
           <span className="skill-stat-label">Habilidad general</span>
-          <span className="skill-stat-value is-accent">{stats.overall}</span>
+          <span className="skill-stat-value is-accent">{hasOfficialRating ? stats.overall : "—"}</span>
         </div>
         <div className="skill-stat-card">
           <span className="skill-stat-label">Partidos</span>
@@ -132,6 +145,11 @@ export default function SkillDistribution({
           <span className="skill-stat-value">{totalGoals}</span>
         </div>
       </div>
+      {!hasOfficialRating && (
+        <p className="pf-empty" style={{ marginTop: "0.6rem", paddingBlock: 0 }}>
+          Tu rango y habilidad oficial se activan cuando la administración asigne tu rating.
+        </p>
+      )}
     </div>
   );
 }

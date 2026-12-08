@@ -145,6 +145,8 @@ export default function FifaCard({
   showStats = false,
 }) {
   const manualCaps = capsToStats(getCapacities(profile?.id));
+  const hasManual = Boolean(manualCaps && Object.values(manualCaps).some((v) => v != null));
+  const hasOfficialRating = isGuest || Boolean(ratingObj) || hasManual;
   const stats = calculateFifaStats(profile, ratingObj, playerSkills, isGuest, guestRating, matchStats, manualCaps);
 
   // Position abbreviations
@@ -163,7 +165,9 @@ export default function FifaCard({
   const isSpecial = skillIds.includes("wizard") || skillIds.includes("captain");
   
   let cardClass = "bronze";
-  if (isSpecial) {
+  if (!hasOfficialRating) {
+    cardClass = "unrated";
+  } else if (isSpecial) {
     cardClass = "special";
   } else if (stats.overall >= 80) {
     cardClass = "gold";
@@ -204,15 +208,24 @@ export default function FifaCard({
   const totalCleanSheets = playerStatsList.filter(s => s.clean_sheet).length;
   const totalMatches = playerStatsList.length;
     
-  // Chart data
-  const chartData = [
-    { subject: 'RIT', A: stats.pac, fullMark: 99 },
-    { subject: 'TIR', A: stats.sho, fullMark: 99 },
-    { subject: 'PAS', A: stats.pas, fullMark: 99 },
-    { subject: 'REG', A: stats.dri, fullMark: 99 },
-    { subject: 'DEF', A: stats.def, fullMark: 99 },
-    { subject: 'FIS', A: stats.phy, fullMark: 99 },
-  ];
+  // Chart data (neutral shape when unrated so we do not invent ratings)
+  const chartData = hasOfficialRating
+    ? [
+        { subject: 'RIT', A: stats.pac, fullMark: 99 },
+        { subject: 'TIR', A: stats.sho, fullMark: 99 },
+        { subject: 'PAS', A: stats.pas, fullMark: 99 },
+        { subject: 'REG', A: stats.dri, fullMark: 99 },
+        { subject: 'DEF', A: stats.def, fullMark: 99 },
+        { subject: 'FIS', A: stats.phy, fullMark: 99 },
+      ]
+    : [
+        { subject: 'RIT', A: 50, fullMark: 99 },
+        { subject: 'TIR', A: 50, fullMark: 99 },
+        { subject: 'PAS', A: 50, fullMark: 99 },
+        { subject: 'REG', A: 50, fullMark: 99 },
+        { subject: 'DEF', A: 50, fullMark: 99 },
+        { subject: 'FIS', A: 50, fullMark: 99 },
+      ];
   
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem" }}>
@@ -223,9 +236,11 @@ export default function FifaCard({
           
           {/* Top Header - Rating & Position */}
           <div className="fifa-card-badge">
-            <span className="fifa-overall">{stats.overall}</span>
+            <span className="fifa-overall" title={hasOfficialRating ? "Rating oficial" : "Sin rating oficial todavía"}>
+              {hasOfficialRating ? stats.overall : "—"}
+            </span>
             <span className="fifa-pos">{position}</span>
-            <span className="fifa-logo">⚽</span>
+            <span className="fifa-logo">{hasOfficialRating ? "⚽" : "BASE"}</span>
           </div>
           
           {/* Player Avatar */}
@@ -250,27 +265,27 @@ export default function FifaCard({
           {/* Numerical Attributes Grid */}
           <div className="fifa-stats-grid">
             <div className="fifa-stat-col">
-              <span className="fifa-stat-val">{stats.pac}</span>
+              <span className="fifa-stat-val">{hasOfficialRating ? stats.pac : "—"}</span>
               <span className="fifa-stat-lbl">RIT</span>
             </div>
             <div className="fifa-stat-col">
-              <span className="fifa-stat-val">{stats.sho}</span>
+              <span className="fifa-stat-val">{hasOfficialRating ? stats.sho : "—"}</span>
               <span className="fifa-stat-lbl">TIR</span>
             </div>
             <div className="fifa-stat-col">
-              <span className="fifa-stat-val">{stats.pas}</span>
+              <span className="fifa-stat-val">{hasOfficialRating ? stats.pas : "—"}</span>
               <span className="fifa-stat-lbl">PAS</span>
             </div>
             <div className="fifa-stat-col">
-              <span className="fifa-stat-val">{stats.dri}</span>
+              <span className="fifa-stat-val">{hasOfficialRating ? stats.dri : "—"}</span>
               <span className="fifa-stat-lbl">REG</span>
             </div>
             <div className="fifa-stat-col">
-              <span className="fifa-stat-val">{stats.def}</span>
+              <span className="fifa-stat-val">{hasOfficialRating ? stats.def : "—"}</span>
               <span className="fifa-stat-lbl">DEF</span>
             </div>
             <div className="fifa-stat-col">
-              <span className="fifa-stat-val">{stats.phy}</span>
+              <span className="fifa-stat-val">{hasOfficialRating ? stats.phy : "—"}</span>
               <span className="fifa-stat-lbl">FIS</span>
             </div>
           </div>
@@ -286,16 +301,31 @@ export default function FifaCard({
             </div>
           )}
 
-          {/* Radar Chart Overlay */}
-          <div style={{ width: "100%", height: 110, marginTop: "0.5rem" }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart cx="50%" cy="50%" outerRadius="70%" data={chartData}>
-                <PolarGrid gridType="polygon" stroke="currentColor" strokeOpacity={0.2} />
-                <PolarAngleAxis dataKey="subject" tick={{ fill: 'currentColor', fontSize: 10, opacity: 0.8 }} />
-                <Radar name="Stats" dataKey="A" stroke="currentColor" fill="currentColor" fillOpacity={0.3} />
-              </RadarChart>
-            </ResponsiveContainer>
-          </div>
+          {/* Radar Chart Overlay (official ratings only; unrated starter cards show clean base note) */}
+          {hasOfficialRating ? (
+            <div style={{ width: "100%", height: 110, marginTop: "0.5rem" }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart cx="50%" cy="50%" outerRadius="70%" data={chartData}>
+                  <PolarGrid gridType="polygon" stroke="currentColor" strokeOpacity={0.2} />
+                  <PolarAngleAxis dataKey="subject" tick={{ fill: 'currentColor', fontSize: 10, opacity: 0.8 }} />
+                  <Radar name="Stats" dataKey="A" stroke="currentColor" fill="currentColor" fillOpacity={0.3} />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div
+              style={{
+                marginTop: "auto",
+                paddingTop: "0.5rem",
+                fontSize: "0.68rem",
+                letterSpacing: "0.08em",
+                opacity: 0.72,
+                textAlign: "center",
+              }}
+            >
+              SIN RATING OFICIAL AÚN
+            </div>
+          )}
         </div>
       </div>
 

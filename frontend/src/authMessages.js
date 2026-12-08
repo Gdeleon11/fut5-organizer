@@ -12,6 +12,8 @@ const RULES = [
   [/new password should be different/i, "La nueva contraseña tiene que ser distinta de la anterior."],
   [/weak password|password is known to be weak/i, "Esa contraseña es muy fácil de adivinar. Elige otra."],
   [/signups? not allowed|signup is disabled/i, "Por ahora no se pueden crear cuentas nuevas."],
+  [/provider is not enabled|unsupported provider/i, "El acceso con Google no está habilitado en este entorno. Usa tu email y contraseña."],
+  [/access_denied/i, "Se canceló el inicio de sesión con Google. Puedes intentarlo de nuevo o usar tu email."],
   [/auth session missing|session.*expired|refresh token/i, "Tu sesión venció. Vuelve a entrar."],
   [/failed to fetch|network|load failed/i, "No pudimos conectarnos. Revisa tu internet e intenta de nuevo."],
 ];

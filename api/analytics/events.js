@@ -31,6 +31,7 @@ const ALLOWED_PROPERTY_KEYS = new Set([
   "plan_tier",
   "period_months",
   "country_region",
+  "user_intent",
 ]);
 
 const SESSION_ID_RE = /^[a-zA-Z0-9_-]{8,64}$/;
