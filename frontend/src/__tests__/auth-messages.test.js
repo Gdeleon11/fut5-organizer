@@ -6,7 +6,7 @@ describe("authErrorMessage", () => {
     ["Invalid login credentials", "Email o contraseña incorrectos."],
     ["Email not confirmed", /no está confirmado/],
     ["User already registered", /Ya existe una cuenta/],
-    ["email rate limit exceeded", /muchos intentos/],
+    ["email rate limit exceeded", /Ya enviamos varios correos/],
     ["Email address \"x@y\" is invalid", /no parece válido/],
     ["Password should be at least 6 characters.", /al menos 6/],
     ["Failed to fetch", /internet/],

@@ -60,3 +60,15 @@ describe("auth messages in neutral Spanish", () => {
     }
   });
 });
+
+describe("rate-limit messages name the real cause", () => {
+  it("email sending limit is not reported as the user's repeated attempts", () => {
+    expect(authErrorMessage(new Error("email rate limit exceeded"))).toMatch(/Ya enviamos varios correos/);
+  });
+  it("per-email resend throttle asks to wait", () => {
+    expect(authErrorMessage(new Error("For security purposes, you can only request this after 52 seconds."))).toMatch(/espera un minuto antes de pedir otro correo/);
+  });
+  it("login attempt throttling keeps the attempts message", () => {
+    expect(authErrorMessage(new Error("Request rate limit reached"))).toMatch(/muchos intentos seguidos/);
+  });
+});
