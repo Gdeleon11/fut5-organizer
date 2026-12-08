@@ -76,3 +76,16 @@ Rollback: promover `dpl_FSxuzD7bRVu87JhxBMPLyX8t96Rb`. La migración es compatib
 2. Falta confirmar con Recurrente la liquidación USD en la cuenta LIVE (retiro en USD o conversión, y tipo de cambio).
 
 **GO técnico del motor USD:** catálogo, verificación de servidor, activación, renovación, cancelación, idempotencia, contabilidad separada y GA4 quedaron verificados en Sandbox. Cuando se cierren los dos puntos, el cambio está listo para desplegar con aprobación.
+
+---
+
+## Cierre final — 2026-12-08
+
+| Punto | Resultado |
+|---|---|
+| Recurrente LIVE (solo lectura) | `whoami` → cuenta live `ac_kc8x2iqr`. `balances list` → saldos GTQ y **USD** habilitados (ambos en 0). `bank-accounts list` → cuenta Promerica **USD** activa y preferida + cuenta Promerica GTQ. Los USD se retiran en USD sin conversión (retiro estándar gratuito según la ayuda de Recurrente; conversión USD→GTQ solo si se pide, 3 % a tasa Banguat). Sin transferencias ni cobros. |
+| Tasa oficial | Banguat `TipoCambioDia` 08/12/2026: **7.6518 GTQ/USD**. Script idempotente `supabase/fx/banguat_usd_2026-12-08.sql`, aplicado en Staging; en Production se aplica después de la migración. |
+| Rutas | Bug encontrado en Production: con `cleanUrls`, los rewrites a `/index.html` no resolvían y **todas las rutas de la app daban HTTP 404**, incluidas las invitaciones `/guest/:token`, `/reserve/:token` y `/proof/:token`. Corregido en `bfebc10` (destino `/`). Preview `fut5-organizer-kimzthavi…`: `/`, `/login`, `/partidos`, `/partidos/:id`, `/grupos`, `/guest/:t`, `/reserve/:t`, `/proof/:t`, `/perfil`, `/admin`, `/sv`, `/gt` y `/blog` → 200; ruta inexistente → 404 (se conserva el 404 real de Growth V1). |
+| F5-AMIGO30 en Production | `is_active=true`, `used_count=0/1`, vence 2027-12-31, BASIC 30 días (consulta de solo lectura). |
+| Flujo trimestral por la UI | **Pendiente.** No hay usuario, grupo ni checkout nuevo en Staging. El Preview está protegido por Vercel SSO (302 a vercel.com/sso-api), así que el navegador usado debe tener la sesión de Vercel iniciada. |
+| Tests | 354/354. |
