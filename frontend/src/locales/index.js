@@ -154,7 +154,7 @@ export const UI = {
   defaultGroupName: "Mi grupo",
   defaultMatchTitle: "Partido",
   joinNotice: (name) => `Te uniste a «${name || "el grupo"}». El organizador tiene que activarte para que puedas confirmar partidos.`,
-  inviteInvalid: "Ese enlace de invitación no es válido o el grupo ya no existe. Pedile al organizador un enlace nuevo, o creá tu propio grupo.",
+  inviteInvalid: "Ese enlace de invitación no es válido o el grupo ya no existe. Pídele al organizador un enlace nuevo, o crea tu propio grupo.",
   groupCreated: (name) => `Grupo creado. Ya sos organizador de «${name || "tu grupo"}».`,
   formErrorGroupName: "Poné el nombre del grupo de fútbol.",
   landingHeroEyebrow: "Fútbol 5 entre amigos, organizado de verdad.",

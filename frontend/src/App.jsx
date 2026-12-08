@@ -914,7 +914,7 @@ export default function App() {
         setNotice(`Te uniste a «${joined || "el grupo"}». El organizador tiene que activarte para que puedas confirmar partidos.`);
       } catch (joinError) {
         console.warn("Invitation link could not be used:", joinError?.message);
-        setError("Ese enlace de invitación no es válido o el grupo ya no existe. Pedile al organizador un enlace nuevo, o creá tu propio grupo.");
+        setError("Ese enlace de invitación no es válido o el grupo ya no existe. Pídele al organizador un enlace nuevo, o crea tu propio grupo.");
       }
     }
     setMemberships(rows);
@@ -1425,7 +1425,7 @@ export default function App() {
 
   async function createMatch(payload) {
     setNotice(""); setError("");
-    if (!activeGroupId) { setError("Primero creá o seleccioná un grupo."); return null; }
+    if (!activeGroupId) { setError("Primero crea o selecciona un grupo."); return null; }
     try {
       if (isDemoMode) {
         const mockMatch = {
@@ -2349,9 +2349,7 @@ export default function App() {
   if (session && !isDemoMode && !profile) return <StartupState phase="profile" />;
   if (profile && !profileComplete(profile)) {
     return (
-      <div className="app auth-shell">
-        <ProfileForm initialProfile={profile} mode="complete" onSave={saveProfile} onSignOut={signOut} />
-      </div>
+      <ProfileForm initialProfile={profile} mode="complete" onSave={saveProfile} onSignOut={signOut} />
     );
   }
   if (session && !isDemoMode && profileComplete(profile) && bootPhase !== "ready") {

@@ -37,8 +37,8 @@ export default function PublicHeader({ activePath = "/", onNavigate }) {
       <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
         <a href="/" onClick={(e) => handleLinkClick(e, "/")} style={{ display: "flex", alignItems: "center", gap: "0.5rem", textDecoration: "none" }}>
           <img src="/brand/f5-club.svg" alt="F5Manager Logo" style={{ width: "36px", height: "36px", objectFit: "contain" }} />
-          <span style={{ fontSize: "1.35rem", fontWeight: "800", background: "linear-gradient(90deg, #10b981, #3b82f6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
-            F5Manager
+          <span style={{ fontFamily: "'Oswald', sans-serif", fontSize: "1.25rem", fontWeight: "700", letterSpacing: "0.05em", textTransform: "uppercase", color: "#f3f8f4" }}>
+            F5 Manager
           </span>
         </a>
       </div>
@@ -50,7 +50,7 @@ export default function PublicHeader({ activePath = "/", onNavigate }) {
             href={link.path}
             onClick={(e) => handleLinkClick(e, link.path)}
             style={{
-              color: activePath === link.path ? "var(--primary, #10b981)" : "var(--text-muted, #94a3b8)",
+              color: activePath === link.path ? "var(--accent, #39e55a)" : "var(--text-secondary, #a9bdaf)",
               textDecoration: "none",
               fontWeight: activePath === link.path ? "700" : "500",
               fontSize: "0.95rem",
@@ -70,12 +70,12 @@ export default function PublicHeader({ activePath = "/", onNavigate }) {
             display: "inline-block",
             padding: "0.5rem 1.25rem",
             borderRadius: "8px",
-            background: "linear-gradient(135deg, #10b981, #059669)",
-            color: "#ffffff",
-            fontWeight: "700",
+            background: "#39e55a",
+            color: "#05200c",
+            fontWeight: "800",
             textDecoration: "none",
             fontSize: "0.95rem",
-            boxShadow: "0 4px 12px rgba(16, 185, 129, 0.25)",
+            boxShadow: "0 4px 14px rgba(57, 229, 90, 0.25)",
             transition: "transform 0.2s ease, boxShadow 0.2s ease"
           }}
         >

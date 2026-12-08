@@ -24,10 +24,10 @@ import { getCheckoutAttributionPayload } from "../ga4.js";
 
 const PLUS_PREVIEW = import.meta.env.VITE_BILLING_PLUS_PREVIEW === "true";
 
-const box = { border: "1px solid var(--border, rgba(255,255,255,.12))", borderRadius: 14, padding: "1rem", background: "var(--surface-1, transparent)" };
-const btn = { padding: ".65rem .9rem", borderRadius: 10, fontWeight: 800, cursor: "pointer", border: "1px solid var(--border, rgba(255,255,255,.2))", background: "transparent", color: "inherit" };
-const primary = { ...btn, border: "none", background: "var(--primary, #10b981)", color: "#fff" };
-const muted = { fontSize: ".85rem", opacity: 0.8 };
+const box = { border: "1px solid var(--md-line-2, var(--border, rgba(255,255,255,.14)))", borderRadius: 14, padding: "1.1rem", background: "var(--md-surface, var(--surface-1, #111f15))" };
+const btn = { padding: ".7rem 1rem", borderRadius: 11, fontWeight: 700, cursor: "pointer", border: "1.5px solid var(--md-line-2, var(--border, rgba(255,255,255,.2)))", background: "transparent", color: "inherit", fontFamily: "inherit", textTransform: "none", letterSpacing: 0 };
+const primary = { ...btn, border: "none", background: "var(--md-accent, #39e55a)", color: "var(--md-accent-ink, #05200c)", fontWeight: 800 };
+const muted = { fontSize: ".88rem", opacity: 0.82 };
 
 function formatDate(value) {
   if (!value) return "";
@@ -36,7 +36,7 @@ function formatDate(value) {
 }
 
 const CANCEL_TERMS =
-  "Podés cancelar la renovación cuando quieras desde esta pestaña. El plan sigue vigente hasta el final del período pagado; no hay reembolsos por períodos parciales.";
+  "Puedes cancelar la renovación cuando quieras desde esta pestaña. El plan sigue vigente hasta el final del período pagado; no hay reembolsos por períodos parciales.";
 
 function PeriodOption({ q, selected, onSelect }) {
   const fmt = (c) => formatMoney(c, q.currency);
@@ -47,10 +47,22 @@ function PeriodOption({ q, selected, onSelect }) {
       aria-checked={selected}
       data-testid={`period-${q.months}`}
       onClick={() => onSelect(q.months)}
-      style={{ ...box, textAlign: "left", cursor: "pointer", color: "inherit", borderColor: selected ? "var(--primary, #10b981)" : undefined, position: "relative" }}
+      style={{
+        ...box,
+        textAlign: "left",
+        cursor: "pointer",
+        color: "inherit",
+        fontFamily: "inherit",
+        textTransform: "none",
+        letterSpacing: 0,
+        borderColor: selected ? "var(--md-accent, #39e55a)" : undefined,
+        boxShadow: selected ? "0 0 0 1px var(--md-accent, #39e55a)" : undefined,
+        background: selected ? "rgba(var(--md-accent-rgb, 57, 229, 90), 0.1)" : box.background,
+        position: "relative",
+      }}
     >
       {q.tagline && (
-        <span style={{ position: "absolute", top: -10, right: 10, background: "var(--primary, #10b981)", color: "#fff", borderRadius: 999, padding: "2px 10px", fontSize: ".75rem", fontWeight: 800 }}>
+        <span style={{ position: "absolute", top: -10, right: 10, background: "var(--md-accent, #39e55a)", color: "var(--md-accent-ink, #05200c)", borderRadius: 999, padding: "2px 10px", fontSize: ".75rem", fontWeight: 800 }}>
           {q.tagline}
         </span>
       )}
@@ -58,8 +70,8 @@ function PeriodOption({ q, selected, onSelect }) {
       <div style={{ fontSize: "1.4rem", fontWeight: 900 }}>{fmt(q.total)}</div>
       <div style={muted}>{q.months > 1 ? `equivale a ${fmt(q.monthlyEquivalent)}/mes` : "por mes"}</div>
       <div style={muted}>Se renueva {q.renewal}</div>
-      <div style={{ ...muted, fontWeight: 700 }}>
-        {q.savings > 0 ? `Ahorrás ${fmt(q.savings)} (${q.savingsPct}%) vs. mensual` : q.months > 1 ? "Mismo precio que mensual" : ""}
+      <div style={{ ...muted, fontWeight: 700, color: q.savings > 0 ? "var(--md-accent, #39e55a)" : undefined }}>
+        {q.savings > 0 ? `Ahorras ${fmt(q.savings)} (${q.savingsPct}%) vs. mensual` : q.months > 1 ? "Mismo precio que mensual" : ""}
       </div>
     </button>
   );
@@ -94,7 +106,11 @@ function MarketPicker({ market, onMarket, confirmed, onConfirm }) {
             aria-checked={market === m.code}
             data-testid={`market-${m.code}`}
             onClick={() => onMarket(m.code)}
-            style={{ ...btn, borderColor: market === m.code ? "var(--primary, #10b981)" : undefined }}
+            style={{
+              ...btn,
+              borderColor: market === m.code ? "var(--md-accent, #39e55a)" : undefined,
+              background: market === m.code ? "rgba(var(--md-accent-rgb, 57, 229, 90), 0.12)" : "transparent",
+            }}
           >
             {m.label} · {m.currency}
           </button>
@@ -246,7 +262,7 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
       )}
       {returnState === "cancelled" && !paid && <div role="status" style={box}>Pago cancelado. No se realizó ningún cobro.</div>}
       {error && <div role="alert" style={{ ...box, borderColor: "#ef4444", color: "#fca5a5" }}>{error}</div>}
-      {notice && <div role="status" style={{ ...box, borderColor: "var(--primary, #10b981)" }}>{notice}</div>}
+      {notice && <div role="status" style={{ ...box, borderColor: "var(--md-accent, #39e55a)" }}>{notice}</div>}
 
       {paid ? (
         <div style={box} data-testid="group-plan-active">
@@ -297,7 +313,7 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
         <>
           {plan?.courtesy && (
             <div role="status" style={box} data-testid="courtesy">
-              Tu grupo tiene <b>cortesía BASIC</b> hasta el {formatDate(plan.valid_until)}. Si contratás ahora, el período pagado empieza hoy.
+              Tu grupo tiene <b>cortesía BASIC</b> hasta el {formatDate(plan.valid_until)}. Si contratas ahora, el período pagado empieza hoy.
             </div>
           )}
           <div style={box} data-testid="plan-basic">
@@ -307,12 +323,12 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
             {buyCurrency ? (
               <PeriodPicker tier="basic" currency={buyCurrency} value={period} onChange={setPeriod} />
             ) : (
-              <p style={{ ...muted, marginBottom: 0 }}>Elegí el país de tu grupo para ver los precios en su moneda.</p>
+              <p style={{ ...muted, marginBottom: 0 }}>Elige el país de tu grupo para ver los precios en su moneda.</p>
             )}
             {q ? (
               <div data-testid="checkout-summary" style={{ marginTop: 12 }}>
                 <div>
-                  Pagás hoy <b>{fmtBuy(q.total)}</b> ({q.currency}) por {q.months === 1 ? "1 mes" : `${q.months} meses`}
+                  Pagas hoy <b>{fmtBuy(q.total)}</b> ({q.currency}) por {q.months === 1 ? "1 mes" : `${q.months} meses`}
                   {q.months > 1 ? ` (equivale a ${fmtBuy(q.monthlyEquivalent)}/mes)` : ""}.
                 </div>
                 <div>
@@ -321,7 +337,7 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
                 <p style={{ ...muted, margin: "6px 0 10px" }}>{CANCEL_TERMS}</p>
                 {!marketConfirmed && (
                   <p style={{ ...muted, margin: "0 0 8px" }} data-testid="market-confirm-hint">
-                    Confirmá el país de tu grupo y la moneda para continuar.
+                    Confirma el país de tu grupo y la moneda para continuar.
                   </p>
                 )}
                 <div style={{ display: "grid", gap: 8 }}>
@@ -336,7 +352,7 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
                 </div>
               </div>
             ) : (
-              buyCurrency && <p style={{ ...muted, marginBottom: 0 }}>Elegí un período para ver el total y las condiciones.</p>
+              buyCurrency && <p style={{ ...muted, marginBottom: 0 }}>Elige un período para ver el total y las condiciones.</p>
             )}
           </div>
           <div style={{ ...box, opacity: PLUS_PREVIEW ? 1 : 0.75 }} data-testid="plan-plus" aria-disabled="true">

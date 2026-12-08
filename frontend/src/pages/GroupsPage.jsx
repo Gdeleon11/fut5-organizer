@@ -48,7 +48,7 @@ function GroupDescriptionEditor({ group, isAdmin, onSave }) {
           {group.description.split("\n").map((line, i) => <p key={i}>{line || " "}</p>)}
         </div>
       ) : (
-        <Empty>Sin descripción. Agregá info, reglas y organizadores.</Empty>
+        <Empty>Sin descripción. Agrega información, reglas y organizadores.</Empty>
       )}
       {isAdmin && (
         <button className="md-btn md-btn-ghost" type="button" onClick={() => setEditing(true)}>
@@ -141,7 +141,7 @@ function RolesMatrix({ variant, myRole }) {
           ])}
         </tbody>
       </table>
-      <p className="fx-hint gr-note">Resumen informativo de la app actual. Los permisos reales los aplica el servidor; para nombrar admins usá <b>Mi FIFA → Roles</b>.</p>
+      <p className="fx-hint gr-note">Resumen informativo de la app actual. Los permisos reales los aplica el servidor; para nombrar admins usa <b>Mi FIFA → Roles</b>.</p>
     </>
   );
 }
@@ -177,7 +177,7 @@ export default function GroupsPage({
     event.preventDefault();
     setFormError("");
     if (!name.trim()) {
-      setFormError("Poné el nombre del grupo de fútbol.");
+      setFormError("Escribe el nombre del grupo de fútbol.");
       return;
     }
     await onCreateGroup(name.trim(), promoCode.trim().toUpperCase() || null);
@@ -248,7 +248,7 @@ export default function GroupsPage({
             <div className="gr-cols">
               <Section title="Mis grupos" icon={Users} aside={<span className="fx-count">{memberships.length} grupos</span>}>
                 {memberships.length === 0 ? (
-                  <Empty>Creá tu primer grupo. Vas a ser admin de ese grupo y sus datos no se mezclarán con otros.</Empty>
+                  <Empty>Crea tu primer grupo. Serás administrador de ese grupo y sus datos no se mezclarán con otros.</Empty>
                 ) : (
                   <ul className={`gr-list is-${variant}`}>
                     {memberships.map((membership) => {
@@ -282,7 +282,7 @@ export default function GroupsPage({
 
                 {["admin", "super_admin"].includes(activeMembership?.role) && activeMembership.groups && (
                   <Section title="Invitación del grupo" icon={MessageCircle}>
-                    <p className="fx-hint">Compartí este texto para que nuevos jugadores soliciten unirse. Un admin los activa desde Jugadores.</p>
+                    <p className="fx-hint">Comparte este texto para que nuevos jugadores soliciten unirse. Un administrador los activa desde Jugadores.</p>
                     <ExportCard label="Invitación del grupo" text={groupInvitationText(activeMembership.groups)} />
                   </Section>
                 )}
@@ -292,7 +292,7 @@ export default function GroupsPage({
                     {formError && <p className="form-message" role="alert">{formError}</p>}
                     <label className="md-form-wide">
                       Nombre del grupo
-                      <input placeholder="Ej. Chamusca de los miércoles" value={name} onChange={(event) => setName(event.target.value)} />
+                      <input placeholder="Ej. Fútbol de los miércoles" value={name} onChange={(event) => setName(event.target.value)} />
                     </label>
                     <label className="md-form-wide" style={{ marginTop: "10px" }}>
                       Código promocional (opcional)

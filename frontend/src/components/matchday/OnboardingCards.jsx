@@ -20,7 +20,7 @@ export default function OnboardingCards({ invite, pending, styleTip }) {
       {pending?.members?.length > 0 && (
         <section className="ob-card is-pending" aria-labelledby="ob-pending-t" data-onboarding-card="pending">
           <h2 id="ob-pending-t"><UserCheck size={18} aria-hidden="true" /> {pending.members.length === 1 ? "1 jugador espera que lo actives" : `${pending.members.length} jugadores esperan que los actives`}</h2>
-          <p>Se unieron con tu enlace. Activalos para que puedan confirmar partidos.</p>
+          <p>Se unieron con tu enlace. Actívalos para que puedan confirmar partidos.</p>
           <ul>
             {pending.members.map((p) => (
               <li key={p.id}>
@@ -38,8 +38,8 @@ export default function OnboardingCards({ invite, pending, styleTip }) {
 
       {invite && (
         <section className="ob-card is-invite" aria-labelledby="ob-invite-t" data-onboarding-card="invite">
-          <h2 id="ob-invite-t"><MessageCircle size={18} aria-hidden="true" /> Invitá a tu grupo</h2>
-          <p>Mandá el enlace por WhatsApp. Cada uno crea su cuenta en un minuto y vos lo activás desde acá.</p>
+          <h2 id="ob-invite-t"><MessageCircle size={18} aria-hidden="true" /> Invita a tu grupo</h2>
+          <p>Envía el enlace por WhatsApp. Cada jugador crea su cuenta en un minuto y tú lo activas desde aquí.</p>
           <div className="ob-actions">
             <a
               className="md-btn md-btn-accent fx-btn-sm"
@@ -67,7 +67,7 @@ export default function OnboardingCards({ invite, pending, styleTip }) {
         <section className="ob-card is-style" aria-labelledby="ob-style-t" data-onboarding-card="style">
           <button type="button" className="md-icon-btn ob-close" aria-label="Ocultar sugerencia" onClick={styleTip.onDismiss}><X size={16} aria-hidden="true" /></button>
           <h2 id="ob-style-t"><Sparkles size={18} aria-hidden="true" /> Opcional: tu estilo de jugador</h2>
-          <p>Contá tu posición y en qué sos fuerte (1 minuto). Ayuda a armar equipos parejos. No hace falta para jugar.</p>
+          <p>Cuenta tu posición y tus fortalezas (1 minuto). Ayuda a armar equipos parejos. No es obligatorio para jugar.</p>
           <div className="ob-actions"><button type="button" className="md-btn md-btn-ghost fx-btn-sm" onClick={styleTip.onOpen}>Crear mi estilo</button></div>
         </section>
       )}

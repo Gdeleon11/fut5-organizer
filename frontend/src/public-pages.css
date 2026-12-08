@@ -6,12 +6,12 @@
 .pub {
   --pub-bg: #0b1210; --pub-bg-2: #0f1a16; --pub-card: #121d19; --pub-line: rgba(255, 255, 255, 0.1); --pub-line-2: rgba(255, 255, 255, 0.2);
   --pub-text: #f1f5f3; --pub-text-2: #b9c7c0; --pub-text-3: #93a39b;
-  --pub-accent: #5be584; --pub-accent-ink: #062113; --pub-warn: #f3c65e; --pub-bad: #ff8f86; --pub-info: #8fd0ff;
+  --pub-accent: #39e55a; --pub-accent-ink: #05200c; --pub-warn: #f3c65e; --pub-bad: #ff8f86; --pub-info: #8fd0ff;
   --pub-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --pub-display: "Oswald", "Bebas Neue", "Arial Narrow", sans-serif;
   min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 18px;
   padding: max(20px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
   background:
-    radial-gradient(1200px 520px at 50% -180px, rgba(91, 229, 132, 0.14), transparent 70%),
+    radial-gradient(1200px 520px at 50% -180px, rgba(57, 229, 90, 0.14), transparent 70%),
     linear-gradient(180deg, var(--pub-bg-2), var(--pub-bg));
   color: var(--pub-text); font-family: var(--pub-ui);
 }

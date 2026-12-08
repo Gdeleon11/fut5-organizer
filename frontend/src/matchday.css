@@ -22,7 +22,7 @@ html[data-f5-palette="neon"] {
   --md-bg: #0d0f0e; --md-surface: #141716; --md-surface-2: #1b1f1d; --md-surface-3: #232826;
   --md-line: rgba(255, 255, 255, 0.09); --md-line-2: rgba(255, 255, 255, 0.18);
   --md-text: #f2f4f3; --md-text-2: #b3bbb7; --md-text-3: #8d9792;
-  --md-accent: #5be584; --md-accent-ink: #06210f; --md-accent-rgb: 91, 229, 132;
+  --md-accent: #39e55a; --md-accent-ink: #05200c; --md-accent-rgb: 57, 229, 90;
   --md-info: #9fe8b8; --md-warn: #f1c25b; --md-bad: #ff8a80;
   --md-nav-bg: #0a0c0b; --md-pitch: #0c1310;
   --md-tok: radial-gradient(circle at 30% 25%, #fff, #d9f9e6 40%, #7dd9a4);

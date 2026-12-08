@@ -32,11 +32,7 @@ export function statusLabel(status) {
 }
 
 export function profileComplete(profile) {
-  return Boolean(
-    profile?.full_name?.trim() &&
-      profile?.phone?.trim() &&
-      profile?.preferred_position?.trim(),
-  );
+  return Boolean(profile?.full_name?.trim());
 }
 
 export function formatMatchDate(match) {
@@ -120,7 +116,7 @@ export function matchInvitationText(match, confirmedCount) {
     `Confirmados: ${confirmedCount}`,
     `Link para confirmar: ${appShareUrl(match)}`,
     "",
-    "Confirmá para ver la cancha.",
+    "Confirma para ver la cancha.",
   ].join("\n");
 }
 
@@ -152,7 +148,7 @@ export function groupInvitationText(group) {
     group?.name || "Mi grupo",
     `Link para registrarte: ${appShareUrl(null, group?.id)}`,
     "",
-    "Abrí el link, creá tu perfil y esperá que el admin te active.",
+    "Abre el enlace, crea tu perfil y espera a que el organizador te active.",
   ].join("\n");
 }
 

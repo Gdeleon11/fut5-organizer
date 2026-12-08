@@ -299,6 +299,107 @@
 .f5a-result small { color: var(--f5a-muted); }
 .f5a .f5a-result .f5a-btn { width: auto; min-height: 40px; padding: 0.45rem 0.9rem; font-size: 0.9rem; }
 
+/* ---------- Perfil inicial y campos opcionales ---------- */
+.f5a .f5a-form select {
+  min-height: 50px;
+  padding: 0.75rem 0.9rem;
+  background: var(--f5a-field);
+  border: 1.5px solid var(--f5a-line-strong);
+  border-radius: 12px;
+  color: var(--f5a-text);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.f5a .f5a-form select:focus {
+  border-color: var(--f5a-green);
+  box-shadow: 0 0 0 3px rgba(57, 229, 90, 0.2);
+  outline: none;
+}
+.f5a-optional {
+  border: 1px solid var(--f5a-line);
+  border-radius: 14px;
+  background: rgba(8, 17, 11, 0.65);
+  padding: 0.8rem 0.95rem;
+}
+.f5a-optional summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--f5a-muted);
+}
+.f5a-optional summary::-webkit-details-marker { display: none; }
+.f5a-optional summary::after {
+  content: "+";
+  color: var(--f5a-green);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.f5a-optional[open] summary::after { content: "−"; }
+.f5a-optional-body {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--f5a-line);
+}
+.f5a-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--f5a-field);
+  border: 1px dashed var(--f5a-line-strong);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.f5a-avatar-meta { display: grid; gap: 0.2rem; font-size: 0.88rem; color: var(--f5a-text); }
+.f5a-avatar-meta small { color: var(--f5a-muted); font-size: 0.78rem; font-weight: 400; }
+.f5a-avatar-row input[type="file"] { font-size: 0.8rem; min-height: auto; padding: 0.35rem 0; border: 0; background: transparent; color: var(--f5a-muted); }
+.f5a-actions-row { display: grid; gap: 0.6rem; }
+
+/* ---------- Estado de carga inicial (StartupState) ---------- */
+.f5a-startup-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid rgba(57, 229, 90, 0.2);
+  border-top-color: var(--f5a-green);
+  border-radius: 50%;
+  animation: f5a-spin 0.8s linear infinite;
+}
+.f5a-startup-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.45rem;
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+}
+.f5a-startup-steps li {
+  padding: 0.45rem 0.35rem;
+  border-radius: 9px;
+  border: 1px solid var(--f5a-line);
+  background: var(--f5a-field);
+  color: var(--f5a-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-align: center;
+}
+.f5a-startup-steps li.is-done {
+  border-color: rgba(57, 229, 90, 0.45);
+  color: var(--f5a-green);
+}
+.f5a-startup-steps li.is-current {
+  border-color: var(--f5a-green);
+  background: var(--f5a-green-soft);
+  color: var(--f5a-text);
+}
+
 /* ---------- Dev / demo ---------- */
 .f5a-dev { display: grid; gap: 0.6rem; padding-top: 1rem; border-top: 1px solid var(--f5a-line); text-align: center; color: var(--f5a-muted); font-size: 0.85rem; }
 

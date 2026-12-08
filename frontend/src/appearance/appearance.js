@@ -20,7 +20,7 @@ export const DESIGNS = [
 ];
 
 export const PALETTES = [
-  { id: "neon", label: "F5 Neon", scheme: "dark", swatch: ["#0d0f0e", "#5be584", "#f2f4f3"] },
+  { id: "neon", label: "F5 Neon", scheme: "dark", swatch: ["#0d0f0e", "#39e55a", "#f2f4f3"] },
   { id: "midnight", label: "Midnight Blue", scheme: "dark", swatch: ["#0b1020", "#6cb4ff", "#eef3ff"] },
   { id: "gold", label: "Elite Gold", scheme: "dark", swatch: ["#0f0d0a", "#e7bf5f", "#f6f1e6"] },
   { id: "light", label: "Club Light", scheme: "light", swatch: ["#f4f6f3", "#0a6633", "#111a14"] },

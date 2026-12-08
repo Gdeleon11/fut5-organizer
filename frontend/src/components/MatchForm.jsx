@@ -238,7 +238,7 @@ export default function MatchForm({
           <label className="toggle-row">
             <span>
               <strong>Este partido requiere reserva</strong>
-              <small>Usá esto para coordinar cancha o hablar con administración.</small>
+              <small>Usa esto para coordinar cancha o hablar con administración.</small>
             </span>
             <input
               checked={form.requires_reservation}

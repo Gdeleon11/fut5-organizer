@@ -56,15 +56,15 @@ describe("GroupBillingPanel — no plan", () => {
     expect(screen.queryByTestId("checkout-summary")).toBeNull();
     expect(screen.queryByText(/con tarjeta/)).toBeNull();
     expect(screen.getByTestId("period-12")).toHaveTextContent("Paga 10 meses. Disfruta 12");
-    expect(screen.getByTestId("period-12")).toHaveTextContent("Ahorrás Q20 (17%)");
-    expect(screen.getByTestId("period-6")).toHaveTextContent("Ahorrás Q5 (8%)");
+    expect(screen.getByTestId("period-12")).toHaveTextContent("Ahorras Q20 (17%)");
+    expect(screen.getByTestId("period-6")).toHaveTextContent("Ahorras Q5 (8%)");
     expect(screen.getByTestId("period-3")).toHaveTextContent("Mismo precio que mensual");
 
     fireEvent.click(screen.getByTestId("period-12"));
     const summary = screen.getByTestId("checkout-summary");
-    expect(summary).toHaveTextContent("Pagás hoy Q100 (GTQ) por 12 meses");
+    expect(summary).toHaveTextContent("Pagas hoy Q100 (GTQ) por 12 meses");
     expect(summary).toHaveTextContent("Se renueva automáticamente cada año por Q100");
-    expect(summary).toHaveTextContent("Podés cancelar la renovación");
+    expect(summary).toHaveTextContent("Puedes cancelar la renovación");
     expect(screen.getByRole("button", { name: "Pagar Q100 con tarjeta" })).toBeDisabled();
     fireEvent.click(screen.getByTestId("market-confirm"));
     expect(screen.getByRole("button", { name: "Pagar Q100 con tarjeta" })).toBeEnabled();
@@ -92,7 +92,7 @@ describe("GroupBillingPanel — no plan", () => {
     const expected = { 1: "$1.50", 3: "$4.50", 6: "$8", 12: "$15" };
     for (const [m, price] of Object.entries(expected)) expect(screen.getByTestId(`period-${m}`)).toHaveTextContent(price);
     fireEvent.click(screen.getByTestId("period-3"));
-    expect(screen.getByTestId("checkout-summary")).toHaveTextContent("Pagás hoy $4.50 (USD) por 3 meses");
+    expect(screen.getByTestId("checkout-summary")).toHaveTextContent("Pagas hoy $4.50 (USD) por 3 meses");
     expect(screen.queryByText(/por transferencia/)).toBeNull();
     const pay = screen.getByRole("button", { name: "Pagar $4.50 con tarjeta" });
     expect(pay).toBeDisabled();
