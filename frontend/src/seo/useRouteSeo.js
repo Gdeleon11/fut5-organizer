@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { resolveRouteMeta } from "./routesMeta.js";
 import { trackGa4PageView } from "../ga4.js";
+import { trackMetaPageView } from "../metaPixel.js";
 
 function upsertMeta(attrName, attrValue, content) {
   if (typeof document === "undefined") return;
@@ -54,5 +55,6 @@ export function useRouteSeo(pathname) {
     syncHreflangs(meta.hreflangs || []);
 
     trackGa4PageView(cleanPath, meta.title);
+    trackMetaPageView(cleanPath);
   }, [pathname]);
 }

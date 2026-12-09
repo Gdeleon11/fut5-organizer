@@ -8,6 +8,8 @@
  * - Respeta consentimiento analítico (f5_analytics_consent !== "denied").
  */
 
+import { getMetaAttribution } from "./metaPixel.js";
+
 const MEASUREMENT_ID = String(import.meta.env.VITE_GA4_MEASUREMENT_ID || "").trim();
 const UTM_STORAGE_KEY = "f5_utm_attribution";
 // Respaldo entre pestañas (confirmación de correo, OAuth en otra pestaña):
@@ -214,11 +216,14 @@ export function getCheckoutAttributionPayload() {
   if (!hasAnalyticsConsent()) return null;
   const gaClientId = isGa4Configured() ? getGaClientId() : null;
   const utms = getStoredUtmParams();
-  if (!gaClientId && Object.keys(utms).length === 0) return null;
+  const metaAttr = getMetaAttribution();
+  if (!gaClientId && Object.keys(utms).length === 0 && !metaAttr.fbc && !metaAttr.fbp) return null;
   return {
     ...(gaClientId ? { gaClientId } : {}),
     ...(utms.utm_source ? { utmSource: utms.utm_source } : {}),
     ...(utms.utm_medium ? { utmMedium: utms.utm_medium } : {}),
     ...(utms.utm_campaign ? { utmCampaign: utms.utm_campaign } : {}),
+    ...(metaAttr.fbc ? { fbc: metaAttr.fbc } : {}),
+    ...(metaAttr.fbp ? { fbp: metaAttr.fbp } : {}),
   };
 }

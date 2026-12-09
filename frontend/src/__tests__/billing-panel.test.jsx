@@ -79,7 +79,7 @@ describe("GroupBillingPanel — no plan", () => {
     fireEvent.click(screen.getByTestId("period-6"));
     fireEvent.click(screen.getByRole("button", { name: "Pagar Q55 con tarjeta" }));
     await waitFor(() =>
-      expect(apiMock.createSubscriptionCheckout).toHaveBeenCalledWith({ groupId: "g1", planTier: "basic", periodMonths: 6, method: "card", market: "GT", currency: "GTQ" }),
+      expect(apiMock.createSubscriptionCheckout).toHaveBeenCalledWith({ groupId: "g1", planTier: "basic", periodMonths: 6, method: "card", market: "GT", currency: "GTQ", marketingConsent: true }),
     );
   });
 
@@ -103,7 +103,7 @@ describe("GroupBillingPanel — no plan", () => {
     fireEvent.click(screen.getByTestId("market-confirm"));
     fireEvent.click(pay);
     await waitFor(() =>
-      expect(apiMock.createSubscriptionCheckout).toHaveBeenCalledWith({ groupId: "g1", planTier: "basic", periodMonths: 3, method: "card", market: "SV", currency: "USD" }),
+      expect(apiMock.createSubscriptionCheckout).toHaveBeenCalledWith({ groupId: "g1", planTier: "basic", periodMonths: 3, method: "card", market: "SV", currency: "USD", marketingConsent: true }),
     );
   });
 

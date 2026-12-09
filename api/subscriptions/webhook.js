@@ -21,6 +21,7 @@ import {
   verifySvixSignature,
 } from "../_lib/recurrente.js";
 import { sendVerifiedPurchaseToGa4 } from "../_lib/ga4Measurement.js";
+import { sendVerifiedPurchaseToMetaCapi } from "../_lib/metaCapi.js";
 
 const MAX_BODY_BYTES = 256 * 1024;
 
@@ -272,9 +273,9 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId, env,
     p_provider_fee_cents: Number.isInteger(intent.details?.fee) ? intent.details.fee : null,
   });
 
-  // GA4 Measurement Protocol: solo pagos LIVE verificados y acreditados (nunca duplicados, nunca bloquea el cobro)
+  // GA4 Measurement Protocol & Meta CAPI: solo pagos LIVE verificados y acreditados (nunca duplicados, nunca bloquea el cobro)
   if (!result?.duplicate && cfg.mode === "live") {
-    await sendVerifiedPurchaseToGa4({
+    const purchaseTelemetry = {
       env,
       fetchImpl,
       mode: cfg.mode,
@@ -286,7 +287,11 @@ async function handlePaymentSucceeded({ payload, client, rest, cfg, svixId, env,
       periodMonths: local.period_months ?? 1,
       groupId: local.group_id,
       metadata: meta,
-    });
+    };
+    await Promise.all([
+      sendVerifiedPurchaseToGa4(purchaseTelemetry),
+      sendVerifiedPurchaseToMetaCapi(purchaseTelemetry),
+    ]);
   }
 
   return {

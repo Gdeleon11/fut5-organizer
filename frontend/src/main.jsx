@@ -12,8 +12,10 @@ import "./radar.css";
 import App from "./App.jsx";
 import { AppearanceProvider } from "./appearance/AppearanceProvider.jsx";
 import { initGa4 } from "./ga4.js";
+import { initMetaPixel } from "./metaPixel.js";
 
 initGa4();
+initMetaPixel();
 
 // DEV-only states gallery (QA/screenshots). Dead-code-eliminated in production builds.
 const qa = import.meta.env.DEV && new URLSearchParams(location.search).has("f5-match-demo");

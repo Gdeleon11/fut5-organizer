@@ -21,6 +21,7 @@ import {
 import { getStoredCountry } from "../locales/index.js";
 import { track } from "../analytics.js";
 import { getCheckoutAttributionPayload } from "../ga4.js";
+import { hasMarketingConsent, trackMetaInitiateCheckout } from "../metaPixel.js";
 
 const PLUS_PREVIEW = import.meta.env.VITE_BILLING_PLUS_PREVIEW === "true";
 
@@ -198,15 +199,25 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
         source: method,
       });
       const attribution = getCheckoutAttributionPayload();
-      const { checkoutUrl } = await api.createSubscriptionCheckout({
+      const { checkoutUrl, checkoutId } = await api.createSubscriptionCheckout({
         groupId,
         planTier: "basic",
         periodMonths: period,
         method,
         market: selectedMarket.code,
         currency: buyCurrency,
+        marketingConsent: hasMarketingConsent(),
         ...(attribution ? { attribution } : {}),
       });
+      if (checkoutUrl) {
+        trackMetaInitiateCheckout({
+          checkoutId,
+          currency: buyCurrency,
+          value: Math.round(q.total) / 100,
+          planTier: "basic",
+          periodMonths: period,
+        });
+      }
       window.location.assign(checkoutUrl);
     } catch (err) {
       setError(err.message);

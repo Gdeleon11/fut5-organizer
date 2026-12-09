@@ -140,12 +140,24 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
         status: "pending",
       });
 
-      const attr = body.attribution && typeof body.attribution === "object" ? body.attribution : null;
-      const safeMetaVal = (v) => (typeof v === "string" ? v.trim().slice(0, 64) : "");
+      const marketingDenied = body.marketingConsent === false;
+      const attr = !marketingDenied && body.attribution && typeof body.attribution === "object" ? body.attribution : null;
+      const safeMetaVal = (v, max = 64) => (typeof v === "string" ? v.trim().slice(0, max) : "");
       const gaClientId = safeMetaVal(attr?.gaClientId);
       const utmSource = safeMetaVal(attr?.utmSource);
       const utmMedium = safeMetaVal(attr?.utmMedium);
       const utmCampaign = safeMetaVal(attr?.utmCampaign);
+      const rawFbc = safeMetaVal(attr?.fbc, 255);
+      const rawFbp = safeMetaVal(attr?.fbp, 80);
+      const metaFbc = /^fb\.\d+\.\d+\.[A-Za-z0-9._-]{1,220}$/.test(rawFbc) ? rawFbc : "";
+      const metaFbp = /^fb\.\d+\.\d+\.\d{1,32}$/.test(rawFbp) ? rawFbp : "";
+      const fwdIp = req.headers?.["x-forwarded-for"] || req.headers?.["X-Forwarded-For"] || "";
+      const rawIp = typeof fwdIp === "string" && fwdIp.trim()
+        ? fwdIp.split(",")[0].trim()
+        : (req.headers?.["x-real-ip"] || req.headers?.["X-Real-Ip"] || req.socket?.remoteAddress || "");
+      const metaClientIp = attr ? safeMetaVal(String(rawIp), 64) : "";
+      const rawUa = req.headers?.["user-agent"] || req.headers?.["User-Agent"] || "";
+      const metaClientUa = attr ? safeMetaVal(String(rawUa), 200) : "";
 
       const metadata = {
         f5_checkout_id: row.id,
@@ -155,10 +167,15 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
         currency: price.currency,
         market,
         environment: cfg.mode,
+        ...(marketingDenied ? { meta_consent: "denied" } : { meta_consent: "granted" }),
         ...(/^\d+\.\d+$/.test(gaClientId) ? { ga_client_id: gaClientId } : {}),
         ...(utmSource ? { utm_source: utmSource } : {}),
         ...(utmMedium ? { utm_medium: utmMedium } : {}),
         ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
+        ...(metaFbc ? { meta_fbc: metaFbc } : {}),
+        ...(metaFbp ? { meta_fbp: metaFbp } : {}),
+        ...(metaClientIp ? { meta_client_ip: metaClientIp } : {}),
+        ...(metaClientUa ? { meta_client_ua: metaClientUa } : {}),
       };
       const item = {
         name: `F5 Manager ${price.label} ${PERIOD_LABELS[price.periodMonths]} — ${groupName}`.slice(0, 120),

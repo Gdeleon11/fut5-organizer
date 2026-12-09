@@ -8,6 +8,7 @@
  */
 
 import { sendGa4Event } from "./ga4.js";
+import { sendMetaEvent } from "./metaPixel.js";
 
 const ENDPOINT = "/api/analytics/events";
 const SESSION_STORAGE_KEY = "f5_analytics_session_id";
@@ -54,6 +55,11 @@ const GA4_EVENT_MAP = {
   begin_checkout: "begin_checkout",
   promo_redeemed: "promo_redeemed",
   first_player_confirmed: "group_activated",
+};
+
+const META_EVENT_MAP = {
+  signup_complete: { name: "CompleteRegistration", prefix: "reg", customData: () => ({ status: true }) },
+  group_created: { name: "CreateGroup", prefix: "grp", customData: () => ({}) },
 };
 
 const EMAIL_PATTERN_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/;
@@ -234,6 +240,16 @@ function track(eventName, properties = {}, options = {}) {
       sendGa4Event(ga4Name, payload.properties);
     } catch {
       // No bloquear la UX por fallos de GA4.
+    }
+  }
+
+  const metaCfg = META_EVENT_MAP[eventName];
+  if (metaCfg) {
+    try {
+      const suffix = dedupeKey ? dedupeKey.replace(/^key:/, "") : sessionId;
+      sendMetaEvent(metaCfg.name, metaCfg.customData(), { eventId: `${metaCfg.prefix}_${suffix}` });
+    } catch {
+      // No bloquear la UX por fallos de Meta Pixel.
     }
   }
 
