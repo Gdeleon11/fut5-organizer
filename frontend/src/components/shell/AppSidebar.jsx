@@ -4,6 +4,7 @@ import Avatar from "../Avatar.jsx";
 import GroupSwitcher from "./GroupSwitcher.jsx";
 import PushNotifications from "../PushNotifications.jsx";
 import { displayName } from "../../utils.js";
+import { BrandShield } from "../BrandMark.jsx";
 import { useAppearance } from "../../appearance/AppearanceProvider.jsx";
 import { DESIGNS, PALETTES } from "../../appearance/appearance.js";
 
@@ -103,9 +104,9 @@ export function AppSidebar({
       aria-label="Barra lateral F5 Manager"
     >
       <button type="button" className="md-brand" onClick={() => goToPage("matches")} aria-label="F5 Manager — ir a Partidos">
-        <img src="/brand/f5-club.svg" alt="" />
+        <BrandShield alt="" />
         <span className="md-brand-text">
-          <b>F5MANAGER</b>
+          <b>F5 MANAGER</b>
           <small>Matchday</small>
         </span>
       </button>

@@ -18,8 +18,7 @@ export function AuthLayout({ view, eyebrow, title, lede, children, points = DEFA
     <div className="f5a" data-view={view}>
       <aside className="f5a-brand" aria-label="F5 Manager">
         <div className="f5a-logo">
-          <img src="/brand/f5-club.svg" alt="" width="40" height="40" />
-          <span>F5 Manager</span>
+          <img src="/brand/F5-logo-horizontal.svg" alt="F5 Manager" />
         </div>
         <div className="f5a-brand-body">
           <p className="f5a-claim">Menos mensajes.<br /><em>Más fútbol.</em></p>

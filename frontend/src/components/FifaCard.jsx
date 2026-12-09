@@ -240,7 +240,17 @@ export default function FifaCard({
               {hasOfficialRating ? stats.overall : "—"}
             </span>
             <span className="fifa-pos">{position}</span>
-            <span className="fifa-logo">{hasOfficialRating ? "⚽" : "BASE"}</span>
+            <span className="fifa-logo">
+              {hasOfficialRating ? (
+                <img
+                  className="fifa-brand-shield"
+                  src="/brand/F5-escudo-oficial.svg"
+                  alt="F5 Manager"
+                />
+              ) : (
+                "BASE"
+              )}
+            </span>
           </div>
           
           {/* Player Avatar */}
