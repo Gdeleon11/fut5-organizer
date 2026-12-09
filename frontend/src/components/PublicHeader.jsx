@@ -35,11 +35,12 @@ export default function PublicHeader({ activePath = "/", onNavigate }) {
       gap: "1rem"
     }}>
       <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-        <a href="/" onClick={(e) => handleLinkClick(e, "/")} style={{ display: "flex", alignItems: "center", gap: "0.5rem", textDecoration: "none" }}>
-          <img src="/brand/f5-club.svg" alt="F5Manager Logo" style={{ width: "36px", height: "36px", objectFit: "contain" }} />
-          <span style={{ fontFamily: "'Oswald', sans-serif", fontSize: "1.25rem", fontWeight: "700", letterSpacing: "0.05em", textTransform: "uppercase", color: "#f3f8f4" }}>
-            F5 Manager
-          </span>
+        <a href="/" onClick={(e) => handleLinkClick(e, "/")} style={{ display: "flex", alignItems: "center", textDecoration: "none" }} aria-label="F5 Manager — Inicio">
+          <img
+            src="/brand/F5-logo-horizontal.svg"
+            alt="F5 Manager — Menos mensajes. Más fútbol."
+            style={{ height: "42px", width: "auto", objectFit: "contain", display: "block" }}
+          />
         </a>
       </div>
 

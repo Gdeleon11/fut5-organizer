@@ -52,7 +52,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.f5a-logo img { width: 40px; height: 40px; border-radius: 10px; }
+.f5a-logo img { height: 42px; width: auto; max-width: 100%; object-fit: contain; display: block; }
 
 .f5a-claim {
   margin: 0 0 1.75rem;
@@ -578,7 +578,7 @@
       linear-gradient(160deg, #0b2a15, #050b07);
   }
   .f5a-logo { font-size: 1rem; }
-  .f5a-logo img { width: 34px; height: 34px; }
+  .f5a-logo img { height: 34px; width: auto; }
   .f5a-brand-body { margin-left: auto; }
   .f5a-claim { margin: 0; font-size: 1rem; line-height: 1.15; text-align: right; }
   .f5a-claim br { display: none; }

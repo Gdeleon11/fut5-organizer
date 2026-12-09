@@ -1,10 +1,12 @@
-const CACHE_NAME = "f5manager-v6";
+const CACHE_NAME = "f5manager-brand-v2";
 const APP_SHELL = [
   "/",
-  "/manifest.webmanifest",
-  "/brand/f5-club.svg",
-  "/icon-192.png",
-  "/icon-512.png",
+  "/manifest.webmanifest?v=2",
+  "/brand/F5-escudo-oficial.svg?v=2",
+  "/brand/F5-escudo-claro.svg",
+  "/brand/F5-logo-horizontal.svg",
+  "/icon-192.png?v=2",
+  "/icon-512.png?v=2",
 ];
 
 self.addEventListener("install", (event) => {
@@ -68,8 +70,8 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: data.body || "Tenés un partido pronto",
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: "/icon-192.png?v=2",
+    badge: "/icon-192.png?v=2",
     vibrate: [100, 50, 100],
     data: data.url || "/",
     actions: [
@@ -79,7 +81,7 @@ self.addEventListener("push", (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(data.title || "F5Manager", options),
+    self.registration.showNotification(data.title || "F5 Manager", options),
   );
 });
 

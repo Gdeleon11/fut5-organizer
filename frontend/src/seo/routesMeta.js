@@ -1,7 +1,7 @@
 import { BLOG_POSTS } from "../blogData.js";
 
 export const SITE_ORIGIN = "https://f5manager.lat";
-export const OG_IMAGE = `${SITE_ORIGIN}/brand/f5manager-og.png`;
+export const OG_IMAGE = `${SITE_ORIGIN}/brand/F5-open-graph.png`;
 
 /** Hreflang recíproco solo entre las URLs regionales diferenciadas realmente existentes. */
 export const REGIONAL_HREFLANGS = [
@@ -199,7 +199,7 @@ export function getBlogPostMeta(slug) {
         publisher: {
           "@type": "Organization",
           name: "F5 Manager",
-          logo: { "@type": "ImageObject", url: `${SITE_ORIGIN}/favicon-48.png` },
+          logo: { "@type": "ImageObject", url: `${SITE_ORIGIN}/icon-512.png?v=2` },
         },
       },
     ],

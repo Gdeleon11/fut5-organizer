@@ -9,6 +9,22 @@ import { positionColor } from "../positionColors.js";
 const DISPLAY_FONT = "'Oswald', 'Arial Narrow', 'Impact', Arial, sans-serif";
 const BODY_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
 
+const brandShieldCache = new Map();
+function loadBrandShield(isDark) {
+  const src = isDark ? "/brand/F5-escudo-transparente.png" : "/brand/F5-escudo-claro.png";
+  if (brandShieldCache.has(src)) return brandShieldCache.get(src);
+  if (typeof Image === "undefined") return Promise.resolve(null);
+  const p = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+  brandShieldCache.set(src, p);
+  return p;
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   const radius = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -77,12 +93,20 @@ function drawBackdrop(ctx, W, H, t) {
   ctx.fillRect(0, 0, W, 12);
 }
 
-function drawHeader(ctx, W, pad, t, eyebrow) {
-  // Brand pill
+async function drawHeader(ctx, W, pad, t, eyebrow) {
+  const shield = await loadBrandShield(t.isDark);
+  const shieldSize = shield ? 42 : 0;
+  const shieldGap = shield ? 12 : 0;
   const label = "F5 MANAGER";
   ctx.font = `800 24px ${BODY_FONT}`;
   const lw = ctx.measureText(label).width;
-  roundRect(ctx, pad, 56, lw + 44, 48, 24);
+  const pillX = pad + shieldSize + shieldGap;
+
+  if (shield) {
+    ctx.drawImage(shield, pad, 59, shieldSize, shieldSize);
+  }
+
+  roundRect(ctx, pillX, 56, lw + 44, 48, 24);
   ctx.fillStyle = t.accentSoft;
   ctx.fill();
   ctx.strokeStyle = t.border;
@@ -92,7 +116,7 @@ function drawHeader(ctx, W, pad, t, eyebrow) {
   ctx.fillStyle = t.accent;
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
-  ctx.fillText(label, pad + 22, 81);
+  ctx.fillText(label, pillX + 22, 81);
 
   if (eyebrow) {
     ctx.font = `700 24px ${BODY_FONT}`;
@@ -173,7 +197,7 @@ export async function renderInvitePng(data, { palette = "neon", design = "editor
   const ctx = canvas.getContext("2d");
 
   drawBackdrop(ctx, W, H, t);
-  drawHeader(ctx, W, pad, t, "Convocatoria");
+  await drawHeader(ctx, W, pad, t, "Convocatoria");
 
   let y = 165;
   if (data.groupName) {
@@ -342,7 +366,7 @@ export async function renderTeamsPng(data, { palette = "neon", design = "editori
   const ctx = canvas.getContext("2d");
 
   drawBackdrop(ctx, W, H, t);
-  drawHeader(ctx, W, pad, t, `${teams.length} Equipos · ${data.totalPlayers} Jugadores`);
+  await drawHeader(ctx, W, pad, t, `${teams.length} Equipos · ${data.totalPlayers} Jugadores`);
 
   // Title & meta
   ctx.textBaseline = "alphabetic";
@@ -469,7 +493,7 @@ export async function renderFifaPng(data, { palette = "neon", design = "editoria
   const ctx = canvas.getContext("2d");
 
   drawBackdrop(ctx, W, H, t);
-  drawHeader(ctx, W, pad, t, "Tarjeta Deportiva");
+  await drawHeader(ctx, W, pad, t, "Tarjeta Deportiva");
 
   // Hero card with avatar + name + position
   const heroY = 138;
@@ -686,7 +710,7 @@ export async function renderResultPng(data, { palette = "neon", design = "editor
   const ctx = canvas.getContext("2d");
 
   drawBackdrop(ctx, W, H, t);
-  drawHeader(ctx, W, pad, t, "Resultado Final");
+  await drawHeader(ctx, W, pad, t, "Resultado Final");
 
   // Title & Date
   ctx.textBaseline = "alphabetic";

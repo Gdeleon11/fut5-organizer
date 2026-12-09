@@ -27,6 +27,11 @@
 .pub button, .pub label { text-transform: none; letter-spacing: normal; font-family: var(--pub-ui); }
 .pub :focus-visible { outline: 3px solid var(--pub-accent); outline-offset: 2px; }
 .pub-brand { display: inline-flex; align-items: center; gap: 10px; }
+.pub .f5-brand-only-light { display: none; }
+@media (prefers-color-scheme: light) {
+  .pub .f5-brand-only-dark { display: none; }
+  .pub .f5-brand-only-light { display: block; }
+}
 .pub-logo { display: grid; place-items: center; inline-size: 38px; block-size: 38px; border-radius: 11px; background: var(--pub-accent); color: var(--pub-accent-ink); font: 800 italic 17px var(--pub-display); }
 .pub-brand-name { font: 600 20px var(--pub-display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--pub-text); }
 .pub-card {

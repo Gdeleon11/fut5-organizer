@@ -58,8 +58,21 @@ export async function renderShareImage({ title, subtitle, rows, columns, accent 
       g.fillText(i === 0 ? text.slice(0, 30) : text, i === 0 ? colX[i] : colX[i] + 40, y + 50);
     });
   });
+  const shield = await new Promise((resolve) => {
+    if (typeof Image === "undefined") { resolve(null); return; }
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = dark ? "/brand/F5-escudo-transparente.png" : "/brand/F5-escudo-claro.png";
+  });
   g.textAlign = "left"; g.fillStyle = sub; g.font = "600 26px system-ui, Arial, sans-serif";
-  g.fillText("F5 MANAGER · f5manager.lat", pad, H - 50);
+  if (shield) {
+    g.drawImage(shield, pad, H - 80, 42, 42);
+    g.fillText("F5 MANAGER · f5manager.lat", pad + 54, H - 50);
+  } else {
+    g.fillText("F5 MANAGER · f5manager.lat", pad, H - 50);
+  }
   return new Promise((resolve) => c.toBlob((b) => resolve(b), "image/png"));
 }
 

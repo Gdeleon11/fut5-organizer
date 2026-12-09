@@ -3,6 +3,7 @@ import DesktopNav from "./DesktopNav.jsx";
 import GroupSwitcher from "./GroupSwitcher.jsx";
 import UserMenu from "./UserMenu.jsx";
 import PushNotifications from "../PushNotifications.jsx";
+import { BrandShield } from "../BrandMark.jsx";
 
 /**
  * F5Manager AppHeader Component (Top Bar for Desktop & Mobile)
@@ -31,14 +32,13 @@ export function AppHeader({
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === "Enter") goToPage("matches"); }}
       >
-        <img
+        <BrandShield
           className="f5-brand-logo"
-          src="/brand/f5-club.svg"
-          alt="F5Manager"
+          alt="F5 Manager"
         />
         <div className="f5-brand-text">
-          <span className="f5-brand-name">F5Manager</span>
-          <span className="f5-brand-sub">Fútbol Organizado</span>
+          <span className="f5-brand-name">F5 Manager</span>
+          <span className="f5-brand-sub">Menos mensajes. Más fútbol.</span>
         </div>
       </div>
 

@@ -1,4 +1,5 @@
 import { CheckCircle2, CircleAlert, Info, Lock, Upload } from "lucide-react";
+import { BrandShield } from "../BrandMark.jsx";
 
 /*
  * Common premium identity for public / out-of-app pages (reservation proof links,
@@ -11,8 +12,8 @@ export function PublicShell({ eyebrow, title, lede, children, footer = "Enlace s
   return (
     <div className="pub" data-view={view}>
       <header className="pub-brand">
-        <span className="pub-logo" aria-hidden="true">F5</span>
-        <span className="pub-brand-name">F5Manager</span>
+        <BrandShield className="pub-logo-img" alt="F5 Manager" size={38} />
+        <span className="pub-brand-name">F5 Manager</span>
       </header>
       <main className={`pub-card ${wide ? "is-wide" : ""}`}>
         {(eyebrow || title) && (
