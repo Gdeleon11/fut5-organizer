@@ -59,6 +59,7 @@ describe("Meta CAPI — server-side verified Purchase", () => {
     periodMonths: 12,
     groupId: "11111111-2222-3333-4444-555555555555",
     metadata: {
+      meta_consent: "granted",
       meta_fbc: "fb.1.1700000000000.IwAR123abc",
       meta_fbp: "fb.1.1700000000000.9876543210",
       meta_client_ip: "190.56.10.20",
@@ -125,15 +126,24 @@ describe("Meta CAPI — server-side verified Purchase", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("blocks server-side Purchase when marketing consent was denied at checkout", async () => {
+  it("blocks server-side Purchase when marketing consent was denied or absent at checkout", async () => {
     const fetchMock = vi.fn();
-    const res = await sendVerifiedPurchaseToMetaCapi({
+    const deniedRes = await sendVerifiedPurchaseToMetaCapi({
       ...baseArgs,
       metadata: { ...baseArgs.metadata, meta_consent: "denied" },
       fetchImpl: fetchMock,
     });
-    expect(res.sent).toBe(false);
-    expect(res.reason).toBe("marketing_consent_denied");
+    expect(deniedRes.sent).toBe(false);
+    expect(deniedRes.reason).toBe("marketing_consent_denied");
+
+    const { meta_consent: _omit, ...withoutConsent } = baseArgs.metadata;
+    const absentRes = await sendVerifiedPurchaseToMetaCapi({
+      ...baseArgs,
+      metadata: withoutConsent,
+      fetchImpl: fetchMock,
+    });
+    expect(absentRes.sent).toBe(false);
+    expect(absentRes.reason).toBe("marketing_consent_denied");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -351,7 +361,25 @@ describe("Browser Meta Pixel + Attribution + Deduplication", () => {
     vi.restoreAllMocks();
   });
 
-  it("captures fbclid -> fbc and _fbp cookie, and includes them in checkout attribution", () => {
+  it("blocks Pixel, CAPI, and fbc/fbp by default until affirmative marketing consent is granted", () => {
+    window.history.replaceState({}, "", "/gt?fbclid=IwAR_blocked_default&utm_source=meta");
+    document.cookie = "_fbp=fb.1.1700000000000.555666777";
+
+    expect(initMetaPixel()).toBe(false);
+    expect(captureMetaAttribution()).toEqual({});
+    expect(trackMetaPageView("/gt")).toBe(false);
+    expect(window.fbq).toBeUndefined();
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    // GA4 UTMs remain independent when analytics consent is not denied
+    const checkoutAttr = getCheckoutAttributionPayload();
+    expect(checkoutAttr).toMatchObject({ utmSource: "meta" });
+    expect(checkoutAttr.fbc).toBeUndefined();
+    expect(checkoutAttr.fbp).toBeUndefined();
+  });
+
+  it("captures fbclid -> fbc and _fbp cookie, and includes them in checkout attribution when marketing consent is granted", () => {
+    window.localStorage.setItem("f5_marketing_consent", "granted");
     window.history.replaceState({}, "", "/gt?fbclid=IwAR_test_click_123&utm_source=meta");
     document.cookie = "_fbp=fb.1.1700000000000.555666777";
     const attr = captureMetaAttribution();
@@ -385,18 +413,21 @@ describe("Browser Meta Pixel + Attribution + Deduplication", () => {
     expect(checkoutAttr.fbp).toBeUndefined();
   });
 
-  it("respects denied analytics consent across Pixel, CAPI, and attribution", () => {
+  it("respects independent analytics denial while still allowing granted marketing consent", () => {
     window.localStorage.setItem("f5_analytics_consent", "denied");
-    window.history.replaceState({}, "", "/?fbclid=IwAR_denied");
-    expect(initMetaPixel()).toBe(false);
-    expect(captureMetaAttribution()).toEqual({});
-    expect(trackMetaPageView("/")).toBe(false);
-    expect(getCheckoutAttributionPayload()).toBeNull();
-    expect(window.fbq).toBeUndefined();
-    expect(global.fetch).not.toHaveBeenCalled();
+    window.localStorage.setItem("f5_marketing_consent", "granted");
+    window.history.replaceState({}, "", "/?fbclid=IwAR_indep_ok");
+    const attr = captureMetaAttribution();
+    expect(attr.fbc).toMatch(/^fb\.1\.\d+\.IwAR_indep_ok$/);
+    expect(initMetaPixel()).toBe(true);
+    expect(trackMetaPageView("/")).toBe(true);
+    const checkoutAttr = getCheckoutAttributionPayload();
+    expect(checkoutAttr).toMatchObject({ fbc: attr.fbc });
+    expect(checkoutAttr.utmSource).toBeUndefined();
   });
 
   it("disables automatic pushState and deduplicates consecutive PageViews while sharing eventID with CAPI", () => {
+    window.localStorage.setItem("f5_marketing_consent", "granted");
     const fbqCalls = [];
     window.fbq = vi.fn((...args) => fbqCalls.push(args));
 
@@ -419,6 +450,7 @@ describe("Browser Meta Pixel + Attribution + Deduplication", () => {
   });
 
   it("does NOT fire CompleteRegistration on pending signup_start, only on confirmed signup_complete", () => {
+    window.localStorage.setItem("f5_marketing_consent", "granted");
     const fbqCalls = [];
     window.fbq = vi.fn((...args) => fbqCalls.push(args));
 
@@ -438,6 +470,7 @@ describe("Browser Meta Pixel + Attribution + Deduplication", () => {
   });
 
   it("fires CreateGroup via trackCustom and InitiateCheckout with matching event_id", () => {
+    window.localStorage.setItem("f5_marketing_consent", "granted");
     const fbqCalls = [];
     window.fbq = vi.fn((...args) => fbqCalls.push(args));
 

@@ -2657,12 +2657,15 @@ ficá tus permisos.");
   // El navegador nunca ve llaves ni acredita pagos.
   // ---------------------------------------------------------------------------
 
-  async createSubscriptionCheckout({ groupId, planTier, periodMonths, method = "card", attribution = null }) {
+  async createSubscriptionCheckout({ groupId, planTier, periodMonths, method = "card", market, currency, marketingConsent, attribution = null }) {
     return billingRequest("/api/subscriptions/checkout", {
       groupId,
       planTier,
       periodMonths,
       method,
+      ...(market ? { market } : {}),
+      ...(currency ? { currency } : {}),
+      ...(typeof marketingConsent === "boolean" ? { marketingConsent } : {}),
       ...(attribution ? { attribution } : {}),
     });
   },

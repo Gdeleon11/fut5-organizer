@@ -213,10 +213,10 @@ export function trackGa4PageView(path, title = "") {
 }
 
 export function getCheckoutAttributionPayload() {
-  if (!hasAnalyticsConsent()) return null;
-  const gaClientId = isGa4Configured() ? getGaClientId() : null;
-  const utms = getStoredUtmParams();
+  const analyticsOk = hasAnalyticsConsent();
   const metaAttr = getMetaAttribution();
+  const gaClientId = analyticsOk && isGa4Configured() ? getGaClientId() : null;
+  const utms = analyticsOk ? getStoredUtmParams() : {};
   if (!gaClientId && Object.keys(utms).length === 0 && !metaAttr.fbc && !metaAttr.fbp) return null;
   return {
     ...(gaClientId ? { gaClientId } : {}),

@@ -1,4 +1,5 @@
 import React from "react";
+import { openConsentPreferences } from "../privacyConsent.js";
 
 export default function PublicFooter({ onNavigate }) {
   const handleLinkClick = (e, path) => {
@@ -70,6 +71,23 @@ export default function PublicFooter({ onNavigate }) {
             <li><a href="/privacidad" onClick={(e) => handleLinkClick(e, "/privacidad")} style={{ color: "inherit", textDecoration: "none" }}>Política de Privacidad</a></li>
             <li><a href="/terminos" onClick={(e) => handleLinkClick(e, "/terminos")} style={{ color: "inherit", textDecoration: "none" }}>Términos y Condiciones</a></li>
             <li><a href="/contacto" onClick={(e) => handleLinkClick(e, "/contacto")} style={{ color: "inherit", textDecoration: "none" }}>Formulario de Contacto</a></li>
+            <li>
+              <button
+                type="button"
+                onClick={openConsentPreferences}
+                style={{
+                  background: "none",
+                  border: 0,
+                  padding: 0,
+                  color: "inherit",
+                  font: "inherit",
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                Preferencias de privacidad
+              </button>
+            </li>
             <li><span style={{ fontSize: "0.85rem", color: "var(--text-muted, #64748b)" }}>Email: soporte@f5manager.lat</span></li>
           </ul>
         </div>

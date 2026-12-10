@@ -13,6 +13,7 @@ import App from "./App.jsx";
 import { AppearanceProvider } from "./appearance/AppearanceProvider.jsx";
 import { initGa4 } from "./ga4.js";
 import { initMetaPixel } from "./metaPixel.js";
+import PrivacyConsentBanner from "./components/PrivacyConsentBanner.jsx";
 
 initGa4();
 initMetaPixel();
@@ -34,6 +35,7 @@ createRoot(document.getElementById("root")).render(
       ) : (
         <React.Suspense fallback={<div style={{ minHeight: "100vh", background: "var(--bg, #090d16)" }} />}>
           <App />
+          <PrivacyConsentBanner />
         </React.Suspense>
       )}
     </AppearanceProvider>

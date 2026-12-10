@@ -3,11 +3,11 @@
  *
  * - Carga fbevents.js solo si VITE_META_PIXEL_ID está definido (numérico 10-22 dígitos).
  * - Desactiva pushState automático de fbevents.js para evitar PageViews duplicados en SPA.
- * - Preserva atribución fbclid → fbc y fbp respetando f5_analytics_consent !== "denied".
+ * - Preserva atribución fbclid → fbc y fbp solo con consentimiento publicitario afirmativo (f5_marketing_consent === "granted").
  * - Envía eventos al navegador (fbq) y al relay CAPI (/api/analytics/meta) con el mismo event_id.
  * - Nunca envía PII ni información deportiva. Purchase solo se emite desde el webhook LIVE.
  */
-import { getStoredUtmParams, hasAnalyticsConsent } from "./ga4.js";
+import { getStoredUtmParams } from "./ga4.js";
 
 const DEFAULT_PIXEL_ID = String(import.meta.env.VITE_META_PIXEL_ID || "").trim();
 const META_ENDPOINT = "/api/analytics/meta";
@@ -34,13 +34,28 @@ function activePixelId() {
 }
 
 export function hasMarketingConsent() {
-  if (!hasAnalyticsConsent()) return false;
+  if (typeof window === "undefined") return false;
   try {
-    if (window.localStorage.getItem("f5_marketing_consent") === "denied") return false;
     if (window.localStorage.getItem("f5_ad_consent") === "denied") return false;
-    return true;
+    return window.localStorage.getItem("f5_marketing_consent") === "granted";
   } catch {
-    return true;
+    return false;
+  }
+}
+
+export function revokeMetaConsent() {
+  initialized = false;
+  lastPageViewPath = null;
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(META_ATTR_SESSION_KEY);
+  } catch {
+    // ignore
+  }
+  try {
+    window.localStorage.removeItem(META_ATTR_PERSIST_KEY);
+  } catch {
+    // ignore
   }
 }
 export function isMetaPixelConfigured() {

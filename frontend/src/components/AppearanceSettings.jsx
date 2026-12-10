@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { DESIGNS, PALETTES } from "../appearance/appearance.js";
 import { useAppearance } from "../appearance/AppearanceProvider.jsx";
 import DesignPreview from "./DesignPreview.jsx";
+import { openConsentPreferences } from "../privacyConsent.js";
 
 const SYNC_LABEL = {
   local: "Guardado en este dispositivo.",
@@ -101,6 +102,16 @@ export default function AppearanceSettings({ asPage = false }) {
       <p className="md-sync" role="status" aria-live="polite">
         {SYNC_LABEL[syncStatus] || SYNC_LABEL.local}
       </p>
+
+      <div className="f5-appearance-privacy">
+        <div>
+          <strong>Privacidad y cookies</strong>
+          <p className="md-choice-note">Gestiona analítica (GA4) y medición publicitaria (Meta) en cualquier momento.</p>
+        </div>
+        <button type="button" className="md-btn md-btn-ghost" onClick={openConsentPreferences}>
+          Preferencias de privacidad
+        </button>
+      </div>
     </section>
   );
 }

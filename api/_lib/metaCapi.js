@@ -146,7 +146,7 @@ export async function sendVerifiedPurchaseToMetaCapi({
   try {
     if (mode !== "live") return { sent: false, reason: "non_live_environment" };
     if (isDuplicate) return { sent: false, reason: "duplicate_payment" };
-    if (metadata?.meta_consent === "denied") return { sent: false, reason: "marketing_consent_denied" };
+    if (metadata?.meta_consent !== "granted") return { sent: false, reason: "marketing_consent_denied" };
     if (isExcludedGroup(env, groupId)) return { sent: false, reason: "excluded_internal_group" };
 
     const cents = Number(amountCents);
