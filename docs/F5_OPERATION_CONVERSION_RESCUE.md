@@ -111,7 +111,21 @@ Fuente: Supabase Producción (`iijrkeshjpjmxdsclnmo` — proyecto `Chamusca`), c
 
 ## 5. Verificación Live Post-Despliegue
 
-*(Se completará inmediatamente tras el despliegue a producción con evidencia real de `curl` y Playwright emulación móvil en `/gt`, `/sv` y `www.f5manager.lat`.)*
+Despliegue verificado: `dpl_3MsrrVViQ1Kscj6kJcADtqjJVBAJ` (`commit e6aa99b`, Production ● Ready).
+
+### 5.1 DNS, SSL, HTTP y Redirecciones (`curl`)
+- `https://f5manager.lat/gt` → **HTTP 200**, 0 redirecciones, TTFB 354 ms.
+- `https://f5manager.lat/sv` → **HTTP 200**, 0 redirecciones, TTFB 136 ms.
+- `https://www.f5manager.lat/gt?utm_source=meta&fbclid=test123` → **HTTP 308** → `https://f5manager.lat/gt?utm_source=meta&fbclid=test123` (SSL válido, preserva ruta y parámetros).
+- `https://www.f5manager.lat/` → **HTTP 200** (SSL válido, resuelto el error HTTP 502).
+- `https://f5manager.lat/sitemap.xml` → **HTTP 200**, TTFB 100 ms.
+
+### 5.2 Playwright Emulación Móvil (`iPhone 13`, `390×844`) — SIN pulsar el banner
+| Prueba Live | HTTP | Pixel `1159591033615780` (`PageView`) | CAPI `/api/analytics/meta` | Match exacto `event_id` + `fbc` + `fbp` | Core Web Vitals | Persistencia en `/login?modo=registro` | Errores JS / Red |
+| --- | :---: | :---: | :---: | :---: | --- | :---: | :---: |
+| **`/gt` + UTM + `fbclid`** | 200 | 200 (`pv_3bbe0f76...`) | `200 {"ok":true}` | **✅ 100% idéntico** | TTFB 229 ms · FCP 992 ms · LCP 1028 ms · **CLS 0** | ✅ `fbc`, `fbp` y UTMs preservados | **0 / 0** |
+| **`/sv` + UTM + `fbclid`** | 200 | 200 (`pv_05322daa...`) | `200 {"ok":true}` | **✅ 100% idéntico** | TTFB 178 ms · FCP 832 ms · LCP 860 ms · **CLS 0.005** | ✅ `fbc`, `fbp` y UTMs preservados | **0 / 0** |
+| **Opt-out («Solo necesarias»)** | 200 | `fbq("consent","revoke")` | Bloqueado tras opt-out | `f5_marketing_consent=denied`, `f5_meta_attribution_v1=null` | TTFB 279 ms · LCP 980 ms · **CLS 0** | — | **0 / 0** |
 
 ---
 
