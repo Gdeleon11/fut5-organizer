@@ -348,7 +348,25 @@ describe("Browser Meta Pixel + Attribution + Deduplication", () => {
     setEnabled(true);
     Object.defineProperty(window, "localStorage", { value: memStorage(), configurable: true });
     Object.defineProperty(window, "sessionStorage", { value: memStorage(), configurable: true });
-    Object.defineProperty(document, "cookie", { value: "", writable: true, configurable: true });
+    const cookieJar = new Map();
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      get: () => Array.from(cookieJar.entries()).map(([k, v]) => `${k}=${v}`).join("; "),
+      set: (raw) => {
+        const str = String(raw || "");
+        const parts = str.split(";").map((p) => p.trim());
+        const first = parts[0] || "";
+        const idx = first.indexOf("=");
+        if (idx === -1) return;
+        const k = first.slice(0, idx).trim();
+        const v = first.slice(idx + 1).trim();
+        if (parts.some((p) => /^max-age=0$/i.test(p))) {
+          cookieJar.delete(k);
+        } else {
+          cookieJar.set(k, v);
+        }
+      },
+    });
     window.history.replaceState({}, "", "/");
     delete window.fbq;
     delete window._fbq;
@@ -361,21 +379,37 @@ describe("Browser Meta Pixel + Attribution + Deduplication", () => {
     vi.restoreAllMocks();
   });
 
-  it("blocks Pixel, CAPI, and fbc/fbp by default until affirmative marketing consent is granted", () => {
-    window.history.replaceState({}, "", "/gt?fbclid=IwAR_blocked_default&utm_source=meta");
-    document.cookie = "_fbp=fb.1.1700000000000.555666777";
+  it("activates Meta Pixel, CAPI, and _fbc/_fbp by default (opt-out model for GT/SV/LATAM) and shares identical fbc/fbp/event_id on first PageView", () => {
+    window.history.replaceState({}, "", "/gt?fbclid=IwAR_default_active&utm_source=meta&utm_medium=cpc");
+    const fbqCalls = [];
+    window.fbq = vi.fn((...args) => fbqCalls.push(args));
 
-    expect(initMetaPixel()).toBe(false);
-    expect(captureMetaAttribution()).toEqual({});
-    expect(trackMetaPageView("/gt")).toBe(false);
-    expect(window.fbq).toBeUndefined();
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(initMetaPixel()).toBe(true);
+    const attr = captureMetaAttribution();
+    expect(attr.fbc).toMatch(/^fb\.1\.\d+\.IwAR_default_active$/);
+    expect(attr.fbp).toMatch(/^fb\.1\.\d+\.\d{10}$/);
+    expect(document.cookie).toContain("_fbc=");
+    expect(document.cookie).toContain("_fbp=");
 
-    // GA4 UTMs remain independent when analytics consent is not denied
+    expect(trackMetaPageView("/gt")).toBe(true);
+    const pvFbq = fbqCalls.find((c) => c[0] === "track" && c[1] === "PageView");
+    const metaFetch = global.fetch.mock.calls.find(([u]) => u === "/api/analytics/meta");
+    expect(pvFbq).toBeTruthy();
+    expect(metaFetch).toBeTruthy();
+    const capiBody = JSON.parse(metaFetch[1].body);
+    expect(capiBody.event_id).toBe(pvFbq[3].eventID);
+    expect(capiBody.fbc).toBe(attr.fbc);
+    expect(capiBody.fbp).toBe(attr.fbp);
+
+    // Preserves fbc + fbp + UTMs across SPA navigation to /login (when query params are removed)
+    window.history.replaceState({}, "", "/login?modo=registro");
     const checkoutAttr = getCheckoutAttributionPayload();
-    expect(checkoutAttr).toMatchObject({ utmSource: "meta" });
-    expect(checkoutAttr.fbc).toBeUndefined();
-    expect(checkoutAttr.fbp).toBeUndefined();
+    expect(checkoutAttr).toMatchObject({
+      utmSource: "meta",
+      utmMedium: "cpc",
+      fbc: attr.fbc,
+      fbp: attr.fbp,
+    });
   });
 
   it("captures fbclid -> fbc and _fbp cookie, and includes them in checkout attribution when marketing consent is granted", () => {

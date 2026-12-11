@@ -155,9 +155,9 @@ export function createCheckoutHandler({ fetchImpl = globalThis.fetch, env = proc
       const rawIp = typeof fwdIp === "string" && fwdIp.trim()
         ? fwdIp.split(",")[0].trim()
         : (req.headers?.["x-real-ip"] || req.headers?.["X-Real-Ip"] || req.socket?.remoteAddress || "");
-      const metaClientIp = marketingGranted && attr ? safeMetaVal(String(rawIp), 64) : "";
+      const metaClientIp = marketingGranted ? safeMetaVal(String(rawIp), 64) : "";
       const rawUa = req.headers?.["user-agent"] || req.headers?.["User-Agent"] || "";
-      const metaClientUa = marketingGranted && attr ? safeMetaVal(String(rawUa), 200) : "";
+      const metaClientUa = marketingGranted ? safeMetaVal(String(rawUa), 200) : "";
 
       const metadata = {
         f5_checkout_id: row.id,

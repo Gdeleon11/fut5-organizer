@@ -1,4 +1,5 @@
 import React from "react";
+import { track } from "../analytics.js";
 
 export default function PublicHeader({ activePath = "/", onNavigate }) {
   const navLinks = [
@@ -66,7 +67,13 @@ export default function PublicHeader({ activePath = "/", onNavigate }) {
       <div>
         <a
           href="/login"
-          onClick={(e) => handleLinkClick(e, "/login")}
+          onClick={(e) => {
+            if (activePath === "/" || activePath === "/gt" || activePath === "/sv") {
+              const region = activePath === "/gt" ? "gt" : activePath === "/sv" ? "sv" : "intl";
+              track("signup_start", { source: "public_header", country_region: region }, { dedupe: "session" });
+            }
+            handleLinkClick(e, "/login");
+          }}
           style={{
             display: "inline-block",
             padding: "0.5rem 1.25rem",

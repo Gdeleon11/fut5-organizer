@@ -2,7 +2,7 @@
  * F5 Manager — Consentimiento granular (Analítica GA4 + Publicidad Meta Pixel/CAPI).
  *
  * - Analítica (f5_analytics_consent) y Publicidad (f5_marketing_consent) son independientes.
- * - Meta Pixel y CAPI permanecen bloqueados hasta obtener consentimiento afirmativo ("granted").
+ * - Ambas operan en modelo opt-out para GT/SV/LATAM: activas salvo rechazo explícito ("denied").
  * - Rechazar o no decidir nunca bloquea el registro, uso deportivo ni pago.
  */
 import { initGa4 } from "./ga4.js";
@@ -49,7 +49,7 @@ export function getConsentState() {
   return {
     decided,
     analytics: rawAnalytics !== "denied",
-    marketing: rawMarketing === "granted",
+    marketing: rawMarketing !== "denied",
     analyticsExplicit: rawAnalytics === "granted" ? "granted" : rawAnalytics === "denied" ? "denied" : "unset",
     marketingExplicit: rawMarketing === "granted" ? "granted" : rawMarketing === "denied" ? "denied" : "unset",
   };

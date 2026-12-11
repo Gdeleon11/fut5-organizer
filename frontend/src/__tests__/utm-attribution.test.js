@@ -42,6 +42,10 @@ describe("UTM attribution during contracting", () => {
     window.history.replaceState({}, "", "/?utm_source=x");
     captureUtmParams();
     window.localStorage.setItem("f5_analytics_consent", "denied");
+    const attrOnlyAnalyticsDenied = getCheckoutAttributionPayload();
+    expect(attrOnlyAnalyticsDenied?.utmSource).toBeUndefined();
+    expect(attrOnlyAnalyticsDenied?.gaClientId).toBeUndefined();
+    window.localStorage.setItem("f5_marketing_consent", "denied");
     expect(getCheckoutAttributionPayload()).toBeNull();
   });
 });

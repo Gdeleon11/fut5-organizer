@@ -23,6 +23,8 @@ if (typeof window.localStorage?.clear !== "function") {
 
 beforeEach(() => {
   window.localStorage.removeItem("f5_country");
+  window.localStorage.removeItem("f5_marketing_consent");
+  window.localStorage.removeItem("f5_analytics_consent");
   Object.values(apiMock).forEach((f) => f.mockReset());
   apiMock.listSubscriptionPayments.mockResolvedValue([]);
 });
@@ -79,7 +81,31 @@ describe("GroupBillingPanel — no plan", () => {
     fireEvent.click(screen.getByTestId("period-6"));
     fireEvent.click(screen.getByRole("button", { name: "Pagar Q55 con tarjeta" }));
     await waitFor(() =>
-      expect(apiMock.createSubscriptionCheckout).toHaveBeenCalledWith({ groupId: "g1", planTier: "basic", periodMonths: 6, method: "card", market: "GT", currency: "GTQ", marketingConsent: false }),
+      expect(apiMock.createSubscriptionCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({ groupId: "g1", planTier: "basic", periodMonths: 6, method: "card", market: "GT", currency: "GTQ", marketingConsent: true }),
+      ),
+    );
+  });
+
+  it("omits marketing consent and Meta attribution when user explicitly opted out", async () => {
+    window.localStorage.setItem("f5_marketing_consent", "denied");
+    apiMock.getGroupPlan.mockResolvedValue(null);
+    apiMock.createSubscriptionCheckout.mockRejectedValue(new Error("stop"));
+    render(<GroupBillingPanel groupId="g1" />);
+    fireEvent.click(await screen.findByTestId("market-GT"));
+    fireEvent.click(screen.getByTestId("market-confirm"));
+    fireEvent.click(screen.getByTestId("period-6"));
+    fireEvent.click(screen.getByRole("button", { name: "Pagar Q55 con tarjeta" }));
+    await waitFor(() =>
+      expect(apiMock.createSubscriptionCheckout).toHaveBeenCalledWith({
+        groupId: "g1",
+        planTier: "basic",
+        periodMonths: 6,
+        method: "card",
+        market: "GT",
+        currency: "GTQ",
+        marketingConsent: false,
+      }),
     );
   });
 
@@ -103,7 +129,9 @@ describe("GroupBillingPanel — no plan", () => {
     fireEvent.click(screen.getByTestId("market-confirm"));
     fireEvent.click(pay);
     await waitFor(() =>
-      expect(apiMock.createSubscriptionCheckout).toHaveBeenCalledWith({ groupId: "g1", planTier: "basic", periodMonths: 3, method: "card", market: "SV", currency: "USD", marketingConsent: false }),
+      expect(apiMock.createSubscriptionCheckout).toHaveBeenCalledWith(
+        expect.objectContaining({ groupId: "g1", planTier: "basic", periodMonths: 3, method: "card", market: "SV", currency: "USD", marketingConsent: true }),
+      ),
     );
   });
 

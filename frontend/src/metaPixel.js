@@ -3,8 +3,8 @@
  *
  * - Carga fbevents.js solo si VITE_META_PIXEL_ID está definido (numérico 10-22 dígitos).
  * - Desactiva pushState automático de fbevents.js para evitar PageViews duplicados en SPA.
- * - Preserva atribución fbclid → fbc y fbp solo con consentimiento publicitario afirmativo (f5_marketing_consent === "granted").
- * - Envía eventos al navegador (fbq) y al relay CAPI (/api/analytics/meta) con el mismo event_id.
+ * - Preserva atribución fbclid → _fbc y _fbp (cookies first-party + storage) salvo opt-out explícito (f5_marketing_consent === "denied").
+ * - Envía eventos al navegador (fbq) y al relay CAPI (/api/analytics/meta) con el mismo event_id, fbc y fbp.
  * - Nunca envía PII ni información deportiva. Purchase solo se emite desde el webhook LIVE.
  */
 import { getStoredUtmParams } from "./ga4.js";
@@ -37,9 +37,9 @@ export function hasMarketingConsent() {
   if (typeof window === "undefined") return false;
   try {
     if (window.localStorage.getItem("f5_ad_consent") === "denied") return false;
-    return window.localStorage.getItem("f5_marketing_consent") === "granted";
+    return window.localStorage.getItem("f5_marketing_consent") !== "denied";
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -56,6 +56,15 @@ export function revokeMetaConsent() {
     window.localStorage.removeItem(META_ATTR_PERSIST_KEY);
   } catch {
     // ignore
+  }
+  expireFirstPartyCookie("_fbc");
+  expireFirstPartyCookie("_fbp");
+  if (typeof window.fbq === "function") {
+    try {
+      window.fbq("consent", "revoke");
+    } catch {
+      // ignore
+    }
   }
 }
 export function isMetaPixelConfigured() {
@@ -99,67 +108,136 @@ function readCookie(name) {
   return "";
 }
 
-function persistMetaAttr(data) {
+const COOKIE_MAX_AGE_SEC = 90 * 24 * 3600;
+
+function writeFirstPartyCookie(name, value, maxAgeSeconds = COOKIE_MAX_AGE_SEC) {
+  if (typeof document === "undefined" || !name || !value) return;
   try {
-    window.sessionStorage.setItem(META_ATTR_SESSION_KEY, JSON.stringify(data));
+    const secure = typeof window !== "undefined" && window.location?.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${name}=${encodeURIComponent(value)}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax${secure}`;
   } catch {
-    // ignore
-  }
-  try {
-    window.localStorage.setItem(META_ATTR_PERSIST_KEY, JSON.stringify({ at: Date.now(), ...data }));
-  } catch {
-    // ignore
+    // ignore cookie errors
   }
 }
 
-function readPersistedFbc() {
+function expireFirstPartyCookie(name) {
+  if (typeof document === "undefined" || !name) return;
+  try {
+    document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax`;
+  } catch {
+    // ignore cookie errors
+  }
+}
+
+function generateFbp() {
+  let randNum = 0;
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+      const arr = new Uint32Array(1);
+      crypto.getRandomValues(arr);
+      randNum = 1000000000 + (arr[0] % 9000000000);
+    }
+  } catch {
+    // fallback below
+  }
+  if (!randNum) {
+    randNum = Math.floor(1000000000 + Math.random() * 9000000000);
+  }
+  return `fb.1.${Date.now()}.${randNum}`;
+}
+
+function readPersistedMetaAttr() {
+  const out = {};
   try {
     const sess = window.sessionStorage.getItem(META_ATTR_SESSION_KEY);
     if (sess) {
       const parsed = JSON.parse(sess);
-      if (parsed?.fbc && FBC_RE.test(parsed.fbc)) return parsed.fbc;
+      if (parsed?.fbc && FBC_RE.test(parsed.fbc)) out.fbc = parsed.fbc;
+      if (parsed?.fbp && FBP_RE.test(parsed.fbp)) out.fbp = parsed.fbp;
     }
   } catch {
     // ignore
   }
   try {
     const raw = window.localStorage.getItem(META_ATTR_PERSIST_KEY);
-    if (!raw) return "";
-    const parsed = JSON.parse(raw);
-    if (!parsed?.fbc || !FBC_RE.test(parsed.fbc) || !(Date.now() - Number(parsed.at) < META_ATTR_TTL_MS)) {
-      window.localStorage.removeItem(META_ATTR_PERSIST_KEY);
-      return "";
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Date.now() - Number(parsed.at) < META_ATTR_TTL_MS) {
+        if (!out.fbc && parsed?.fbc && FBC_RE.test(parsed.fbc)) out.fbc = parsed.fbc;
+        if (!out.fbp && parsed?.fbp && FBP_RE.test(parsed.fbp)) out.fbp = parsed.fbp;
+      } else {
+        window.localStorage.removeItem(META_ATTR_PERSIST_KEY);
+      }
     }
-    return parsed.fbc;
   } catch {
-    return "";
+    // ignore
+  }
+  return out;
+}
+
+function persistMetaAttr(partial) {
+  const merged = { ...readPersistedMetaAttr(), ...partial };
+  const clean = {
+    ...(merged.fbc && FBC_RE.test(merged.fbc) ? { fbc: merged.fbc } : {}),
+    ...(merged.fbp && FBP_RE.test(merged.fbp) ? { fbp: merged.fbp } : {}),
+  };
+  if (Object.keys(clean).length === 0) return;
+  try {
+    window.sessionStorage.setItem(META_ATTR_SESSION_KEY, JSON.stringify(clean));
+  } catch {
+    // ignore
+  }
+  try {
+    window.localStorage.setItem(META_ATTR_PERSIST_KEY, JSON.stringify({ at: Date.now(), ...clean }));
+  } catch {
+    // ignore
   }
 }
 
-/** Captura fbclid de la URL actual y conserva fbc durante 30 días si hay consentimiento. */
+function ensureFbp() {
+  if (typeof window === "undefined" || !hasMarketingConsent()) return "";
+  const cookieFbp = readCookie("_fbp");
+  if (FBP_RE.test(cookieFbp)) {
+    persistMetaAttr({ fbp: cookieFbp });
+    return cookieFbp;
+  }
+  const persisted = readPersistedMetaAttr().fbp;
+  if (persisted && FBP_RE.test(persisted)) {
+    writeFirstPartyCookie("_fbp", persisted);
+    return persisted;
+  }
+  const created = generateFbp();
+  writeFirstPartyCookie("_fbp", created);
+  persistMetaAttr({ fbp: created });
+  return created;
+}
+
+/** Captura fbclid de la URL actual y conserva _fbc y _fbp (cookies + storage) salvo opt-out. */
 export function captureMetaAttribution() {
   if (typeof window === "undefined" || !hasMarketingConsent()) return {};
   try {
     const params = new URLSearchParams(window.location.search);
     const fbclid = (params.get("fbclid") || "").trim();
     if (fbclid && FBCLID_RE.test(fbclid)) {
-      const existing = readPersistedFbc();
+      const cookieFbc = readCookie("_fbc");
+      const existing = FBC_RE.test(cookieFbc) ? cookieFbc : readPersistedMetaAttr().fbc || "";
       const fbc = existing && existing.endsWith(`.${fbclid}`) ? existing : `fb.1.${Date.now()}.${fbclid}`;
+      writeFirstPartyCookie("_fbc", fbc);
       persistMetaAttr({ fbc });
-      return { fbc };
     }
   } catch {
     // ignore
   }
+  ensureFbp();
   return getMetaAttribution();
 }
 
 export function getMetaAttribution() {
   if (typeof window === "undefined" || !hasMarketingConsent()) return {};
   const cookieFbc = readCookie("_fbc");
-  const fbc = FBC_RE.test(cookieFbc) ? cookieFbc : readPersistedFbc();
-  const cookieFbp = readCookie("_fbp");
-  const fbp = FBP_RE.test(cookieFbp) ? cookieFbp : "";
+  const persisted = readPersistedMetaAttr();
+  const fbc = FBC_RE.test(cookieFbc) ? cookieFbc : persisted.fbc || "";
+  const fbp = ensureFbp();
   return {
     ...(fbc ? { fbc } : {}),
     ...(fbp ? { fbp } : {}),
@@ -172,8 +250,9 @@ export function initMetaPixel() {
   if (initialized || !isMetaPixelConfigured() || !hasMarketingConsent()) return false;
 
   const pixelId = activePixelId();
+  const hadExistingFbq = typeof window.fbq === "function";
 
-  if (typeof window.fbq !== "function") {
+  if (!hadExistingFbq) {
     const n = function fbqStub() {
       if (n.callMethod) {
         n.callMethod.apply(n, arguments);
@@ -187,6 +266,12 @@ export function initMetaPixel() {
     n.version = "2.0";
     n.queue = [];
     window.fbq = n;
+  } else {
+    try {
+      window.fbq("consent", "grant");
+    } catch {
+      // ignore
+    }
   }
   // Controlar PageView manualmente desde useRouteSeo para evitar duplicados en SPA
   window.fbq.disablePushState = true;

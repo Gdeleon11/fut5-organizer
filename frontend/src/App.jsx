@@ -2306,8 +2306,11 @@ export default function App() {
     setPage("matches");
   } : undefined;
 
-  // Render guards
-  if (!sessionReady && !isDemoMode) return <StartupState phase="session" />;
+  const isPublicRoute = ["landing", "landing-gt", "landing-sv", "not-found", "blog", "blog-post", "nosotros", "caracteristicas", "faq", "privacy", "terms", "contact", "auth"].includes(page);
+
+  // Render guards — do not flash a loading screen over public landings/content pages while
+  // Supabase checks session (prevents CLS on mobile ad visits).
+  if (!sessionReady && !isDemoMode && (!isPublicRoute || page === "auth")) return <StartupState phase="session" />;
   if (recoveringPassword && session && !isDemoMode) {
     return <NewPasswordScreen onDone={() => {
       setRecoveringPassword(false);
@@ -2327,8 +2330,6 @@ export default function App() {
     return <ProofUploadPage token={proofToken} session={session} />;
   }
 
-  const isPublicRoute = ["landing", "landing-gt", "landing-sv", "not-found", "blog", "blog-post", "nosotros", "caracteristicas", "faq", "privacy", "terms", "contact", "auth"].includes(page);
-
   function handlePublicNavigate(targetPath) {
     const cleanPath = targetPath.replace(/\/+$/, "") || "/";
     window.history.pushState({}, "", cleanPath);
@@ -2345,7 +2346,8 @@ export default function App() {
   }
 
   // Logged-in users on /login or / go to the app (previously "/" rendered an empty workspace).
-  if (session && !isDemoMode && (page === "auth" || page === "landing" || page === "landing-gt" || page === "landing-sv")) {
+  // Regional landings (/gt, /sv) stay viewable without trapping signed-in users in a redirect spinner.
+  if (session && !isDemoMode && (page === "auth" || page === "landing")) {
     return <StartupState phase="redirect" />;
   }
 
@@ -2366,8 +2368,8 @@ export default function App() {
           <LandingPage
             region={region}
             onLogin={(mode) => {
-              setPage("auth");
               window.history.pushState({}, "", mode === "signup" ? "/login?modo=registro" : "/login");
+              setPage("auth");
             }}
             onNavigate={handlePublicNavigate}
           />
@@ -2391,6 +2393,18 @@ export default function App() {
   if (page === "privacy") return <PrivacyPage onNavigate={handlePublicNavigate} />;
   if (page === "terms") return <TermsPage onNavigate={handlePublicNavigate} />;
   if (page === "contact") return <ContactPage onNavigate={handlePublicNavigate} />;
+  if (page === "landing-gt" || page === "landing-sv") {
+    return (
+      <>
+        <LandingPage
+          region={page === "landing-gt" ? "gt" : "sv"}
+          onLogin={() => goToPage("matches")}
+          onNavigate={handlePublicNavigate}
+        />
+        <AdBanner sticky={true} pageContext="landing" />
+      </>
+    );
+  }
 
   if (session && !isDemoMode && bootPhase === "error") {
     return <StartupState phase="error" message={bootError} onRetry={() => bootstrap(session.user)} onSignOut={signOut} />;

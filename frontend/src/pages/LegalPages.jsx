@@ -10,7 +10,7 @@ const LegalLayout = ({ title, activePath, onNavigate, children }) => (
         <h1 style={{ fontSize: "2.5rem", fontWeight: "800", background: "linear-gradient(90deg, #10b981, #3b82f6)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", marginBottom: "0.5rem" }}>
           {title}
         </h1>
-        <p style={{ color: "var(--text-muted, #94a3b8)", fontSize: "1rem" }}>Última actualización: 6 de Diciembre, 2026</p>
+        <p style={{ color: "var(--text-muted, #94a3b8)", fontSize: "1rem" }}>Última actualización: 11 de Diciembre, 2026</p>
       </header>
       <article style={{ lineHeight: "1.75", fontSize: "1.05rem", background: "var(--surface-1, #0f172a)", padding: "2.5rem", borderRadius: "16px", border: "1px solid var(--border, rgba(255, 255, 255, 0.1))" }}>
         {children}
@@ -33,9 +33,9 @@ export function PrivacyPage({ onNavigate }) {
         Utilizamos la información recopilada exclusivamente para proporcionar los servicios de la plataforma: armado de equipos equilibrados, cálculo de estadísticas y rendimiento de jugador, control de asistencia a partidos y administración de tesorería y multas. No vendemos ni comerciamos con sus datos personales a terceros.
       </p>
 
-      <h2 style={{ fontSize: "1.5rem", color: "var(--primary, #10b981)", marginBottom: "1rem" }}>3. Analítica y Medición (Google Analytics 4)</h2>
+      <h2 style={{ fontSize: "1.5rem", color: "var(--primary, #10b981)", marginBottom: "1rem" }}>3. Analítica y Medición de Campañas (GA4 y Meta Pixel / CAPI)</h2>
       <p style={{ marginBottom: "1.5rem" }}>
-        Utilizamos herramientas de analítica web (incluyendo Google Analytics 4) para medir de forma agregada el rendimiento del sitio, visitas a páginas públicas y conversiones de suscripción. No enviamos datos personales identificables (correo electrónico, teléfono ni nombres reales) a Google Analytics.
+        Utilizamos herramientas de analítica web y atribución publicitaria (Google Analytics 4 y Meta Pixel / Conversions API) para medir de forma agregada el rendimiento del sitio, visitas a páginas públicas, registros confirmados y conversiones de suscripción. No enviamos datos personales identificables (correo electrónico, teléfono ni nombres reales) ni información deportiva a estos servicios. Puedes desactivar la analítica o la medición publicitaria en cualquier momento desde «Preferencias de privacidad» en el pie de página o en la sección de Apariencia dentro de tu cuenta.
       </p>
 
       <h2 style={{ fontSize: "1.5rem", color: "var(--primary, #10b981)", marginBottom: "1rem" }}>4. Proveedores de Anuncios y Cookies (Google AdSense)</h2>

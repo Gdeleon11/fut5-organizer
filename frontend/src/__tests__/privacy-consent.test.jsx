@@ -29,8 +29,9 @@ describe("PrivacyConsentBanner & independent preferences", () => {
     vi.restoreAllMocks();
   });
 
-  it("blocks Meta marketing consent by default until user clicks Aceptar", () => {
-    expect(hasMarketingConsent()).toBe(false);
+  it("enables analytics and Meta measurement by default (opt-out) and hides banner on Aceptar", () => {
+    expect(hasMarketingConsent()).toBe(true);
+    expect(hasAnalyticsConsent()).toBe(true);
     render(<PrivacyConsentBanner />);
 
     expect(screen.getByRole("button", { name: "Aceptar" })).toBeTruthy();

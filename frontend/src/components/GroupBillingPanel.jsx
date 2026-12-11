@@ -217,6 +217,7 @@ export default function GroupBillingPanel({ groupId, returnState = null, onPlanC
           planTier: "basic",
           periodMonths: period,
         });
+        await new Promise((resolve) => setTimeout(resolve, 250));
       }
       window.location.assign(checkoutUrl);
     } catch (err) {

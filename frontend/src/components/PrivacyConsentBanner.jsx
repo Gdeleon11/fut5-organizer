@@ -81,7 +81,7 @@ export default function PrivacyConsentBanner({ onNavigate }) {
           <div className="f5-consent-bar-head">
             <ShieldCheck size={16} aria-hidden="true" className="f5-consent-icon" />
             <p className="f5-consent-text">
-              Usamos cookies esenciales para tu cuenta y, si aceptas, analítica y medición publicitaria.{" "}
+              Usamos cookies esenciales, analítica y medición de campañas para mejorar F5 Manager. Puedes cambiar o desactivar esto cuando quieras.{" "}
               <a href="/privacidad" onClick={handlePrivacyLink} className="f5-consent-link">
                 Privacidad
               </a>
@@ -174,7 +174,7 @@ export default function PrivacyConsentBanner({ onNavigate }) {
               <label className="f5-consent-item f5-consent-toggle-row" htmlFor="f5-consent-marketing">
                 <div>
                   <strong>Publicidad (Meta)</strong>
-                  <span>Mide conversiones de campañas publicitarias. Bloqueada por defecto.</span>
+                  <span>Mide conversiones de campañas publicitarias. Puedes desactivarla en cualquier momento.</span>
                 </div>
                 <input
                   id="f5-consent-marketing"
